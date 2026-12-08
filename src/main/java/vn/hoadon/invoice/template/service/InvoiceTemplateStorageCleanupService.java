@@ -5,6 +5,9 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import vn.hoadon.invoice.template.persistence.InvoiceRenderArtifactEntity;
 import vn.hoadon.invoice.template.persistence.InvoiceTemplateVersionRepository;
 import vn.hoadon.invoice.template.storage.DocumentStorage;
 import vn.hoadon.util.UploadPath;
@@ -171,6 +174,9 @@ public class InvoiceTemplateStorageCleanupService {
             artifactIds.add((Long) row[0]);
             artifactKeys.add((String) row[1]);
         }
+        entityManager.createQuery("update InvoiceRenderJobEntity j set j.artifactId = null where j.id in :ids")
+                .setParameter("ids", jobIds)
+                .executeUpdate();
         entityManager.createQuery("delete from InvoiceAssetPinEntity p where p.ownerType = 'RENDER_JOB' and p.ownerId in :ids")
                 .setParameter("ids", jobIds).executeUpdate();
         if (!artifactIds.isEmpty()) {
@@ -188,6 +194,35 @@ public class InvoiceTemplateStorageCleanupService {
         }
     }
 
+    @Transactional
+    public void deleteTransientInvoiceArtifact(InvoiceRenderArtifactEntity artifact) {
+        if (artifact == null || artifact.getId() == null || artifact.getJobId() == null) return;
+        String purpose = entityManager.createQuery(
+                        "select j.purpose from InvoiceRenderJobEntity j where j.id = :id", String.class)
+                .setParameter("id", artifact.getJobId())
+                .getResultStream()
+                .findFirst()
+                .orElse(null);
+        if (!"INVOICE".equals(purpose)) return;
+
+        Long jobId = artifact.getJobId();
+        String storageKey = artifact.getStorageKey();
+        entityManager.createQuery("update InvoiceRenderJobEntity j set j.artifactId = null where j.id = :id")
+                .setParameter("id", jobId)
+                .executeUpdate();
+        entityManager.createQuery("delete from InvoiceAssetPinEntity p where p.ownerType = 'RENDER_JOB' and p.ownerId = :id")
+                .setParameter("id", jobId)
+                .executeUpdate();
+        entityManager.createQuery("delete from InvoiceRenderArtifactEntity a where a.id = :id")
+                .setParameter("id", artifact.getId())
+                .executeUpdate();
+        entityManager.createQuery("delete from InvoiceRenderJobEntity j where j.id = :id")
+                .setParameter("id", jobId)
+                .executeUpdate();
+        entityManager.flush();
+        deleteAfterCommit(storageKey);
+    }
+
     @Scheduled(
             fixedDelayString = "${invoice.template.sample-cleanup-delay-ms:3600000}",
             initialDelayString = "${invoice.template.sample-cleanup-initial-delay-ms:10000}"
@@ -203,8 +238,17 @@ public class InvoiceTemplateStorageCleanupService {
                 .setParameter("cutoff", cutoff)
                 .getResultList();
         deleteRenderJobs(jobIds);
+        List<Long> invoiceJobIds = entityManager.createQuery(
+                        "select j.id from InvoiceRenderJobEntity j " +
+                                "where j.purpose = 'INVOICE' " +
+                                "and j.state in ('SUCCEEDED', 'FAILED') " +
+                                "and j.createdAt < :cutoff", Long.class)
+                .setParameter("cutoff", cutoff)
+                .getResultList();
+        deleteRenderJobs(invoiceJobIds);
         cleanupOrphanAssetRows();
         cleanupOrphanAssetFiles();
+        cleanupOrphanRenderFiles();
     }
 
     private void cleanupOrphanAssetRows() {
@@ -253,6 +297,48 @@ public class InvoiceTemplateStorageCleanupService {
                 }
             });
         } catch (IOException ignored) {
+        }
+    }
+
+    private void cleanupOrphanRenderFiles() {
+        Set<String> referencedKeys = new HashSet<>(entityManager.createQuery(
+                "select a.storageKey from InvoiceRenderArtifactEntity a", String.class).getResultList());
+        Path root = UploadPath.basePath();
+        if (!Files.isDirectory(root)) return;
+        try (var paths = Files.walk(root)) {
+            paths.filter(Files::isRegularFile).forEach(path -> {
+                Path relative = root.relativize(path);
+                if (relative.getNameCount() != 3 ||
+                        !"invoice-pdfs".equals(relative.getName(1).toString())) return;
+                String key = relative.toString().replace(path.getFileSystem().getSeparator(), "/");
+                if (referencedKeys.contains(key)) return;
+                try {
+                    storage.delete(key);
+                } catch (RuntimeException ignored) {
+                }
+            });
+        } catch (IOException ignored) {
+        }
+    }
+
+    private void deleteAfterCommit(String storageKey) {
+        if (storageKey == null || storageKey.isBlank()) return;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteFile(storageKey);
+                }
+            });
+            return;
+        }
+        deleteFile(storageKey);
+    }
+
+    private void deleteFile(String storageKey) {
+        try {
+            storage.delete(storageKey);
+        } catch (RuntimeException ignored) {
         }
     }
 

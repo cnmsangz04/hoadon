@@ -3,8 +3,6 @@ package vn.hoadon.ai.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import vn.hoadon.ai.model.AiFeature;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @ConfigurationProperties(prefix = "ai")
 public class AiProperties {
@@ -26,14 +24,6 @@ public class AiProperties {
             case CHATBOT -> features.chatbot;
             case KNOWLEDGE_MANAGEMENT -> features.knowledgeManagement;
         };
-    }
-
-    public Map<String, Boolean> featureStates() {
-        Map<String, Boolean> states = new LinkedHashMap<>();
-        for (AiFeature feature : AiFeature.values()) {
-            states.put(feature.getCode(), isFeatureEnabled(feature));
-        }
-        return states;
     }
 
     public boolean isEnabled() { return enabled; }

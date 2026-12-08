@@ -89,11 +89,22 @@ public class KnowledgeIndexService {
                     scope.add(new TermQuery(new Term("company_id", Long.toString(companyId))), BooleanClause.Occur.SHOULD);
                 }
                 scope.setMinimumNumberShouldMatch(1);
-                query.add(scope.build(), BooleanClause.Occur.FILTER);
+                Query scopeQuery = scope.build();
+                query.add(scopeQuery, BooleanClause.Occur.FILTER);
                 if (externalOnly) {
                     query.add(new TermQuery(new Term("external_share", "true")), BooleanClause.Occur.FILTER);
                 }
-                TopDocs topDocs = searcher.search(query.build(), Math.min(50, limit));
+                int topLimit = Math.min(50, limit);
+                TopDocs topDocs = searcher.search(query.build(), topLimit);
+                Query exactPhrase = new QueryParser("all", analyzer).parse("\"" + escaped + "\"");
+                BooleanQuery.Builder exactQuery = new BooleanQuery.Builder()
+                        .add(exactPhrase, BooleanClause.Occur.MUST)
+                        .add(scopeQuery, BooleanClause.Occur.FILTER);
+                if (externalOnly) {
+                    exactQuery.add(new TermQuery(new Term("external_share", "true")), BooleanClause.Occur.FILTER);
+                }
+                TopDocs exactMatches = searcher.search(exactQuery.build(), topLimit);
+                if (exactMatches.totalHits.value() > 0) topDocs = exactMatches;
                 List<KnowledgeSearchHit> result = new ArrayList<>(topDocs.scoreDocs.length);
                 for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
                     Document document = searcher.storedFields().document(scoreDoc.doc);

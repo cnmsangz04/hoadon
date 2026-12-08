@@ -1,6 +1,6 @@
 <template>
   <div class="administrators-index">
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div>
         <h4 class="mb-1 font-weight-bold">Thống kê mua gói hóa đơn</h4>
       </div>

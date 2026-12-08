@@ -1,6 +1,6 @@
 <template>
     <div class="container-fluid py-3 form-invoices-admin">
-        <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
             <h4 class="mb-0 font-weight-bold">Mẫu hóa đơn</h4>
             <div>
                 <b-button size="sm" variant="outline-primary" class="mr-2" @click="reload">
@@ -14,8 +14,8 @@
             </div>
         </div>
         <b-card class="mb-3 shadow-sm">
-            <b-row>
-                <b-col md="4" class="mb-2">
+            <b-row class="align-items-center">
+                <b-col cols="12" md="3" class="mb-2">
                     <b-input-group>
                         <b-input-group-prepend is-text>
                             <i class="fas fa-search text-muted"></i>
@@ -27,31 +27,36 @@
                         />
                     </b-input-group>
                 </b-col>
-                <b-col md="3" class="mb-2">
+                <b-col cols="12" md="3" class="mb-2">
                     <b-form-select v-model="filters.category" :options="categoryOptions">
                         <template #first>
                             <b-form-select-option :value="null">Tất cả loại hóa đơn</b-form-select-option>
                         </template>
                     </b-form-select>
                 </b-col>
-                <b-col md="3" class="mb-2">
+                <b-col cols="12" md="3" class="mb-2">
+                    <b-form-select v-model="filters.documentType" :options="documentTypeOptions">
+                        <template #first><b-form-select-option :value="null">Tất cả mục đích mẫu</b-form-select-option></template>
+                    </b-form-select>
+                </b-col>
+                <b-col cols="12" md="3" class="mb-2">
                     <b-form-select v-model="filters.type" :options="typeOptions">
                         <template #first>
                             <b-form-select-option :value="null">Tất cả loại thuế suất</b-form-select-option>
                         </template>
                     </b-form-select>
                 </b-col>
-                <b-col md="2" class="text-right mb-2">
-                    <b-button size="sm" variant="primary" @click="applyFilters">Tìm kiếm</b-button>
-                </b-col>
             </b-row>
-            <b-row>
-                <b-col md="6">
+            <b-row class="align-items-center">
+                <b-col cols="12" md="4" class="mb-2 mb-md-0">
                     <b-form-select v-model="filters.status" :options="statusOptions">
                         <template #first>
                             <b-form-select-option :value="null">Tất cả trạng thái</b-form-select-option>
                         </template>
                     </b-form-select>
+                </b-col>
+                <b-col cols="12" md="8" class="d-flex justify-content-end mb-2 mb-md-0">
+                    <b-button size="sm" variant="primary" @click="applyFilters">Tìm kiếm</b-button>
                 </b-col>
             </b-row>
         </b-card>
@@ -83,13 +88,13 @@
                 </template>
 
                 <template #cell(category)="{ item }">
-                    <b-badge :variant="item.category === 1 ? 'primary' : 'info'">
-                        {{ getCategoryText(item.category, item.stockIssueType) }}
+                    <b-badge :variant="item.documentType === 1 ? 'warning' : (item.documentType === 2 ? 'dark' : (item.category === 1 ? 'primary' : 'info'))">
+                        {{ item.documentType === 1 ? 'Thông báo sai sót · Dùng riêng hệ thống' : (item.documentType === 2 ? 'Tờ khai ĐKTĐ-HĐĐT · Dùng riêng hệ thống' : getCategoryText(item.category, item.stockIssueType)) }}
                     </b-badge>
                 </template>
 
                 <template #cell(type)="{ item }">
-                    <div>{{ getTypeText(item.type) }}</div>
+                    <div>{{ item.documentType === 1 || item.documentType === 2 ? '—' : getTypeText(item.type) }}</div>
                 </template>
 
                 <template #cell(status)="{ item }">
@@ -197,7 +202,7 @@ export default {
             size: 10,
             total: 0,
             pageSizes: [10, 20, 50, 100],
-            filters: { q: '', category: null, type: null, status: null },
+            filters: { q: '', category: null, type: null, status: null, documentType: null },
             iframe: { src: 'about:blank', srcdoc: '', form_id: null },
             fields: [
                 { key: 'id', label: 'STT', thStyle: { width: '60px' } },
@@ -222,6 +227,11 @@ export default {
             statusOptions: [
                 { value: 1, text: 'Kích hoạt' },
                 { value: 0, text: 'Chưa kích hoạt' }
+            ],
+            documentTypeOptions: [
+                { value: 0, text: 'Hóa đơn / phiếu xuất kho' },
+                { value: 1, text: 'Thông báo sai sót' },
+                { value: 2, text: 'Tờ khai ĐKTĐ-HĐĐT' }
             ]
         }
     },
@@ -231,7 +241,8 @@ export default {
         async fetch() {
             this.isBusy = true
             try {
-                const body = { q: this.filters.q || undefined, category: this.filters.category, type: this.filters.type, status: this.filters.status }
+                const internal = [1, 2].includes(Number(this.filters.documentType))
+                const body = { q: this.filters.q || undefined, category: internal ? null : this.filters.category, type: internal ? null : this.filters.type, status: this.filters.status, documentType: this.filters.documentType }
                 const { data } = await axios.post('/administrator/form-invoices/list', body, { params: { page: Math.max(0, this.page - 1), size: this.size } })
                 this.items = (data.items || []).map(it => ({
                     id: it.id,
@@ -242,6 +253,7 @@ export default {
                     type: it.type,
                     status: it.status,
                     photo: it.photo,
+                    documentType: it.documentType,
                 }))
                 this.total = data.total || 0
             } catch (e) {

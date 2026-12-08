@@ -45,7 +45,7 @@ public class InvoiceTemplateFieldGroupSchemaInitializer {
                     + "when 'fees' then 'DLHDon/NDHDon/TToan/DSLPhi/LPhi' "
                     + "when 'invoice' then '/HDon' "
                     + "when 'presentation' then '/HDon' "
-                    + "else root_path end");
+                    + "else root_path end where isnull(document_type, 0) = 0");
 
             replacePrefix("common", "DLHDon/TTChung/");
             replacePrefix("related", "DLHDon/TTChung/TTHDLQuan/");
@@ -94,7 +94,7 @@ public class InvoiceTemplateFieldGroupSchemaInitializer {
         jdbc.update("update f set source_path = substring(source_path, ?, 700) "
                         + "from invoice_template_fields f "
                         + "join invoice_template_field_groups g on g.id = f.group_id "
-                        + "where g.code = ? and f.source_type = 'XML' and source_path like ?",
+                        + "where g.code = ? and isnull(g.document_type, 0) = 0 and f.source_type = 'XML' and source_path like ?",
                 prefix.length() + 1, group, prefix + "%");
     }
 
@@ -371,7 +371,7 @@ public class InvoiceTemplateFieldGroupSchemaInitializer {
                 "select f.id, f.field_key, g.code, f.source_path "
                         + "from invoice_template_fields f "
                         + "join invoice_template_field_groups g on g.id = f.group_id "
-                        + "where f.source_type = 'XML'",
+                        + "where f.source_type = 'XML' and isnull(g.document_type, 0) = 0",
                 (rs, rowNum) -> new FieldRow(
                         rs.getLong("id"), rs.getString("field_key"),
                         rs.getString("code"), rs.getString("source_path")));

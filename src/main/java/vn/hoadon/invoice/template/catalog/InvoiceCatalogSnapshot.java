@@ -1,12 +1,17 @@
 package vn.hoadon.invoice.template.catalog;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 import vn.hoadon.invoice.template.service.TemplateException;
 
 import java.util.*;
 
 public record InvoiceCatalogSnapshot(
-        String code, List<Group> groups, List<Dataset> datasets, List<Field> fields) {
+        String code, List<Group> groups, List<Dataset> datasets, List<Field> fields, Integer documentType) {
+    public InvoiceCatalogSnapshot(String code, List<Group> groups, List<Dataset> datasets, List<Field> fields) {
+        this(code, groups, datasets, fields, null);
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Group(
             Long id,
@@ -16,9 +21,18 @@ public record InvoiceCatalogSnapshot(
             String rootPath,
             int sortOrder,
             boolean active,
-            Long lockVersion) {
+            Long lockVersion, Integer documentType) {
+        public Group(Long id, String code, String label, String cardinality, String rootPath,
+                     int sortOrder, boolean active, Long lockVersion) {
+            this(id, code, label, cardinality, rootPath, sortOrder, active, lockVersion, null);
+        }
+
         public Group(Long id, String code, String label, int sortOrder, boolean active, Long lockVersion) {
             this(id, code, label, "ONE", "/HDon", sortOrder, active, lockVersion);
+        }
+
+        public int documentTypeOrInvoice() {
+            return documentType == null ? TemplateDocumentType.INVOICE : documentType;
         }
     }
 
@@ -104,6 +118,12 @@ public record InvoiceCatalogSnapshot(
                     .anyMatch(value -> value.equals(categoryCode)
                             || stockIssueCode != null && value.equals(stockIssueCode));
         }
+
+        public int documentTypeOrInvoice() {
+            return "TBSS".equals(applicableInvoiceTypes) ? TemplateDocumentType.ERROR_NOTICE
+                    : "DKSD".equals(applicableInvoiceTypes) ? TemplateDocumentType.REGISTER_INVOICE
+                    : TemplateDocumentType.INVOICE;
+        }
     }
 
     public InvoiceCatalogSnapshot forInvoiceType(int category, Integer stockIssueType) {
@@ -113,7 +133,69 @@ public record InvoiceCatalogSnapshot(
                 datasets,
                 fields.stream()
                         .filter(field -> field.supportsInvoiceType(category, stockIssueType))
-                        .toList());
+                        .toList(),
+                documentType);
+    }
+
+    public InvoiceCatalogSnapshot forDocumentType(int type) {
+        int documentType = TemplateDocumentType.require(type);
+        if (documentType == TemplateDocumentType.INVOICE) {
+            Set<String> invoiceGroups = groups.stream()
+                    .filter(g -> g.documentTypeOrInvoice() == TemplateDocumentType.INVOICE)
+                    .map(Group::code).collect(java.util.stream.Collectors.toSet());
+            Set<String> invoiceDatasets = new HashSet<>(invoiceGroups);
+            invoiceDatasets.add("document");
+            boolean changed;
+            do {
+                changed = false;
+                for (Dataset dataset : datasets) {
+                    if (dataset.parent() != null && invoiceDatasets.contains(dataset.parent())) {
+                        changed |= invoiceDatasets.add(dataset.code());
+                    }
+                }
+            } while (changed);
+            return new InvoiceCatalogSnapshot(code,
+                    groups.stream().filter(g -> invoiceGroups.contains(g.code())).toList(),
+                    datasets.stream().filter(d -> invoiceDatasets.contains(d.code())).toList(),
+                    fields.stream().filter(f -> !"TBSS".equals(f.applicableInvoiceTypes())
+                            && groups.stream().anyMatch(g -> g.code().equals(f.group()) && g.documentTypeOrInvoice() == TemplateDocumentType.INVOICE)).toList(),
+                    TemplateDocumentType.INVOICE).withDerivedScopes();
+        }
+
+        int selectedType = documentType;
+        List<Group> noticeGroups = groups.stream()
+                .filter(g -> g.documentTypeOrInvoice() == selectedType)
+                .map(g -> new Group(g.id(), g.code(), g.label(), g.cardinality(), noticeRoot(g),
+                        g.sortOrder(), g.active(), g.lockVersion(), selectedType))
+                .toList();
+        Set<String> groupCodes = noticeGroups.stream().map(Group::code).collect(java.util.stream.Collectors.toSet());
+        List<Dataset> noticeDatasets = new ArrayList<>();
+        noticeDatasets.add(new Dataset(null, "document", selectedType == TemplateDocumentType.ERROR_NOTICE
+                ? "Thông báo sai sót" : "Tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử", null,
+                "ONE", TemplateDocumentType.root(selectedType), true, 0L));
+        for (Group group : noticeGroups) {
+            if ("MANY".equals(group.cardinality())) {
+                noticeDatasets.add(new Dataset(group.id(), group.code(), group.label(), null,
+                        "MANY", group.rootPath(), group.active(), group.lockVersion()));
+            }
+        }
+        List<Field> noticeFields = fields.stream()
+                .filter(f -> groupCodes.contains(f.group())
+                        && (selectedType == TemplateDocumentType.ERROR_NOTICE ? "TBSS" : "DKSD").equals(f.applicableInvoiceTypes()))
+                .map(f -> new Field(f.id(), f.key(), f.label(), f.group(),
+                        "MANY".equals(requireGroup(f.group()).cardinality()) ? f.group() : "document",
+                        "MANY".equals(requireGroup(f.group()).cardinality()), f.sourceType(), f.sourcePath(),
+                        f.valueType(), f.maxLength(), f.defaultFormatter(), f.description(), f.requiredDisplay(),
+                        f.active(), f.sortOrder(), f.lockVersion(), f.applicableInvoiceTypes()))
+                .toList();
+        return new InvoiceCatalogSnapshot(code, noticeGroups, noticeDatasets, noticeFields,
+                selectedType).withDerivedScopes();
+    }
+
+    private static String noticeRoot(Group group) {
+        if (group.rootPath() == null || group.rootPath().isBlank()) return TemplateDocumentType.root(group.documentTypeOrInvoice());
+        if (group.rootPath().startsWith("/")) return group.rootPath();
+        return TemplateDocumentType.root(group.documentTypeOrInvoice()) + "/" + group.rootPath();
     }
 
     public String rowScope(String datasetCode) {
@@ -147,7 +229,8 @@ public record InvoiceCatalogSnapshot(
                                 field ->
                                         field.withRepeated(
                                                 !"document".equals(rowScope(field.dataset()))))
-                        .toList());
+                        .toList(),
+                documentType);
     }
 
     public boolean isTopLevelList(String code) {
@@ -193,7 +276,12 @@ public record InvoiceCatalogSnapshot(
                 dataset = requireDataset(dataset.parent());
             }
         }
-        return dataset.rootPath().startsWith("/") ? dataset.rootPath() : "/HDon/" + dataset.rootPath();
+        return dataset.rootPath().startsWith("/") ? dataset.rootPath()
+                : TemplateDocumentType.root(documentTypeOrInvoice()) + "/" + dataset.rootPath();
+    }
+
+    private int documentTypeOrInvoice() {
+        return documentType == null ? TemplateDocumentType.INVOICE : documentType;
     }
 
     public List<String> tableDatasets() {

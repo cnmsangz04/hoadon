@@ -648,6 +648,11 @@
               <b-form-group v-if="selected.type === 'text'" label="Nội dung"
                 ><b-form-textarea v-model="selected.text" rows="3"
               /></b-form-group>
+              <template v-if="selected.type === 'checkbox'">
+                <b-form-group label="Nội dung ô chọn"><b-form-textarea v-model="selected.text" rows="3" /></b-form-group>
+                <b-form-group label="Trường dữ liệu"><b-form-select v-model="selected.fieldKey" :options="scalarFields" /></b-form-group>
+                <b-form-group label="Giá trị được chọn"><b-form-input v-model="selected.checkedValue" /></b-form-group>
+              </template>
               <template v-if="selected.type === 'field'">
                 <b-form-group label="Nhãn"
                   ><b-form-input v-model="selected.label"
@@ -673,7 +678,7 @@
                   @change="changeDataset"
                 />
               </b-form-group>
-              <template v-if="selected.columns">
+              <template v-if="selected.columns && selected.type !== 'emptyTable'">
                 <details
                   v-for="(column, index) in selected.columns"
                   :key="column.id"
@@ -824,6 +829,9 @@
                 /></b-form-group>
               </template>
               <template v-if="selected.type === 'signatureSummary'">
+                <b-form-group v-if="documentType === 1 || documentType === 2" label="Chủ thể ký">
+                  <b-form-select v-model="selected.signatureRole" :options="signatureRoleOptions" />
+                </b-form-group>
                 <b-form-group label="Rộng khung (mm)">
                   <b-form-input
                     v-model.number="selected.widthMm"
@@ -1038,6 +1046,7 @@ export default {
       { value: "moneyByCurrency", text: "Tiền tệ" },
       { value: "decimal", text: "Số thập phân" },
       { value: "date", text: "Ngày tháng" },
+      { value: "dateTime", text: "Ngày giờ" },
       { value: "invoiceNumber", text: "Số hóa đơn" },
     ],
   }),
@@ -1056,6 +1065,7 @@ export default {
     insertionTools() {
       return [
         { value: "text", text: "Văn bản", section: "Nội dung" },
+        { value: "checkbox", text: "Ô chọn", section: "Nội dung" },
         {
           value: "signatureSummary",
           text: "Thông tin chữ ký",
@@ -1106,7 +1116,7 @@ export default {
       const groups = new Map();
       this.fields
         .filter((field) => field.active !== false)
-        .filter((field) => field.sourceType === "XML")
+        .filter((field) => field.sourceType === "XML" || field.sourceType === "DERIVED")
         .forEach((field) => {
           const groupCode = field.group || "common";
           const searchable = normalize(`${field.label} ${field.key} ${groupCode}`);
@@ -1156,6 +1166,15 @@ export default {
     formId() {
       return this.$route.query.formId ? Number(this.$route.query.formId) : null;
     },
+    documentType() {
+      return Number(this.details?.template?.documentType || this.layout?.documentType || 0);
+    },
+    signatureRoleOptions() {
+      return [
+        { value: "NNT", text: "Người nộp thuế" },
+        { value: "NMua", text: "Người mua" },
+      ];
+    },
     saveStateLabel() {
       if (this.dirty) return "Chưa lưu";
       const latest = this.details?.versions?.[0];
@@ -1191,7 +1210,7 @@ export default {
           (group) =>
             group.active !== false &&
             group.code !== "document" &&
-            this.fields.some((field) => field.group === group.code && field.sourceType === "XML" && field.active !== false)
+            this.fields.some((field) => field.group === group.code && (field.sourceType === "XML" || field.sourceType === "DERIVED") && field.active !== false)
         )
         .map((group) => ({ value: group.code, text: group.label }));
     },
@@ -1662,7 +1681,7 @@ export default {
     },
     fieldsFor(group, currentKey = null) {
       return this.fields
-        .filter((f) => f.sourceType === "XML")
+        .filter((f) => f.sourceType === "XML" || f.sourceType === "DERIVED")
         .filter((f) => this.tableFieldGroup(f) === group)
         .filter((f) => f.active !== false || f.key === currentKey)
         .map((f) => ({ value: f.key, text: this.xmlFieldLabel(f) }));
@@ -1977,7 +1996,18 @@ export default {
           formatter: "plainText",
         });
       if (block.type === "text") block.text = "Nội dung";
+      if (block.type === "checkbox") {
+        block.fieldKey = fieldKey || this.scalarFields[0]?.value || "";
+        block.text = fieldLabel || "Lựa chọn";
+        block.checkedValue = "1";
+      }
       if (block.type === "signatureSummary") {
+        if (this.documentType === 1 || this.documentType === 2) {
+          block.signatureRole = "NNT";
+          block.style.textAlign = "center";
+          block.widthMm = 62;
+          block.heightMm = 24;
+        } else {
         block.style.borderWidthMm = 0.25;
         block.style.borderColor = "#174a8b";
         block.style.paddingMm = 2;
@@ -2013,6 +2043,7 @@ export default {
             style: { color: "#ff0000" },
           },
         ];
+        }
       }
       if (["stack", "columns"].includes(block.type)) {
         block.children = [];
@@ -2029,7 +2060,7 @@ export default {
         }
         block.dataSource = source.value;
         const available = this.fields.filter((field) =>
-          field.active !== false && field.sourceType === "XML" && this.tableFieldGroup(field) === source.value &&
+          field.active !== false && (field.sourceType === "XML" || field.sourceType === "DERIVED") && this.tableFieldGroup(field) === source.value &&
           (!fieldKey || field.key === fieldKey)
         ).slice(0, 15);
         if (!available.length) {

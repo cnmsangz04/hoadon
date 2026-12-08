@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 permissions knowledge-page">
-    <div class="d-flex align-items-center justify-content-between mb-3 page-header">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3 page-header">
       <h4 class="mb-0 font-weight-bold">{{ $t('aiKnowledge.documents.title') }}</h4>
       <div class="d-flex align-items-center page-actions">
         <b-button size="sm" variant="outline-primary" class="mr-2" :disabled="busy" @click="rebuildIndex">
@@ -73,17 +73,17 @@
             <template #cell(option)="{ item }">
               <b-dropdown class="table-action-dropdown" size="sm" right variant="link" toggle-class="text-decoration-none" no-caret boundary="window">
                 <template #button-content><i class="fas fa-ellipsis-h"></i></template>
-                <b-dropdown-item @click="openEdit(item)"><i class="fas fa-edit mr-2"></i>{{ $t('aiKnowledge.documents.edit') }}</b-dropdown-item>
-                <b-dropdown-item @click="showVersions(item)"><i class="fas fa-history mr-2"></i>{{ $t('aiKnowledge.documents.versions') }}</b-dropdown-item>
-                <b-dropdown-item v-if="!item.active && item.status === 'READY'" @click="toggleActive(item, true)">
-                  <i class="fas fa-toggle-on mr-2"></i>{{ $t('aiKnowledge.documents.activate') }}
+                <b-dropdown-item class="text-center" href="#" @click.prevent="openEdit(item)">{{ $t('aiKnowledge.documents.edit') }}</b-dropdown-item>
+                <b-dropdown-item class="text-center" href="#" @click.prevent="showVersions(item)">{{ $t('aiKnowledge.documents.versions') }}</b-dropdown-item>
+                <b-dropdown-item v-if="!item.active && item.status === 'READY'" class="text-center" href="#" @click.prevent="toggleActive(item, true)">
+                  {{ $t('aiKnowledge.documents.activate') }}
                 </b-dropdown-item>
-                <b-dropdown-item v-if="item.active" @click="toggleActive(item, false)">
-                  <i class="fas fa-toggle-off mr-2"></i>{{ $t('aiKnowledge.documents.deactivate') }}
+                <b-dropdown-item v-if="item.active" class="text-center" href="#" @click.prevent="toggleActive(item, false)">
+                  {{ $t('aiKnowledge.documents.deactivate') }}
                 </b-dropdown-item>
-                <b-dropdown-item @click="reprocess(item)"><i class="fas fa-redo mr-2"></i>{{ $t('aiKnowledge.documents.reprocess') }}</b-dropdown-item>
+                <b-dropdown-item class="text-center" href="#" @click.prevent="reprocess(item)">{{ $t('aiKnowledge.documents.reprocess') }}</b-dropdown-item>
                 <b-dropdown-divider />
-                <b-dropdown-item class="text-danger" @click="remove(item)"><i class="fas fa-trash mr-2"></i>{{ $t('aiKnowledge.documents.delete') }}</b-dropdown-item>
+                <b-dropdown-item class="text-center text-danger" href="#" @click.prevent="remove(item)">{{ $t('aiKnowledge.documents.delete') }}</b-dropdown-item>
               </b-dropdown>
             </template>
           </b-table>

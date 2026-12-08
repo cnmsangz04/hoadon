@@ -11,6 +11,9 @@ public interface FormInvoiceService {
     Page<FormInvoiceEntity> pageByCompany(Long companyId, Pageable pageable);
     Page<FormInvoiceEntity> pageByCompanySystem(Long companyId, int system, Pageable pageable);
     Page<FormInvoiceEntity> pageByCompanySystemWithFilters(Long companyId, Integer system, String q, Integer category, Integer type, Integer status, Pageable pageable);
+    default Page<FormInvoiceEntity> pageByCompanySystemWithFilters(Long companyId, Integer system, String q, Integer category, Integer type, Integer status, Integer documentType, Pageable pageable) {
+        return pageByCompanySystemWithFilters(companyId, system, q, category, type, status, pageable);
+    }
     Page<FormInvoiceEntity> pageBySystem(int system, Pageable pageable); // For system templates (system=1) shared across all companies
     Page<FormInvoiceEntity> pageAll(Pageable pageable);
 

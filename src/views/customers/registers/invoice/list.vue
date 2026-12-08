@@ -1,7 +1,7 @@
 ﻿<template>
   <div class="container-fluid py-3 register-invoices">
     <!-- Tiêu đề và thao tác -->
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div class="d-flex align-items-center">
         <h4 class="mb-0 font-weight-bold">Danh sách tờ khai hóa đơn điện tử</h4>
       </div>
@@ -125,6 +125,7 @@
             </template>
             <b-dropdown-item class="text-center" href="#" @click.prevent="openEdit(item)">Cập nhật</b-dropdown-item>
             <b-dropdown-item class="text-center" href="#" @click.prevent="openCopy(item)">Sao chép</b-dropdown-item>
+            <b-dropdown-item class="text-center" href="#" @click.prevent="viewDeclaration(item)">Xem</b-dropdown-item>
             <b-dropdown-item class="text-center" href="#" @click.prevent="downloadXml(item)">Tải XML</b-dropdown-item>
             <b-dropdown-item v-if="Number(item.status) === 0" class="text-center" href="#" @click.prevent="onSignature(item, 'usb-token')">Ký USB token</b-dropdown-item>
             <b-dropdown-item v-if="canSendToTaxAuthority(item)" class="text-center" href="#" @click.prevent="sendToTaxAuthority(item)">Gửi CQT</b-dropdown-item>
@@ -181,6 +182,35 @@
       <template #modal-footer>
         <div class="modal-footer-actions">
           <b-button size="sm" variant="light" @click="$refs.historyModal.hide()">Đóng</b-button>
+        </div>
+      </template>
+    </b-modal>
+
+    <b-modal ref="declarationPreviewModal" size="xl" modal-class="declaration-preview-modal" title="Xem tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử" hide-header-close body-class="declaration-preview-body" @hidden="releaseDeclarationPreview">
+      <div v-if="declarationPreview.loading" class="declaration-preview-state">
+        <b-spinner class="mr-2" /> Đang tải bản xem…
+      </div>
+      <div v-else-if="declarationPreview.error" class="declaration-preview-state text-danger">
+        <div>{{ declarationPreview.error }}</div>
+        <b-button size="sm" variant="outline-primary" class="mt-2" @click="retryDeclarationPreview">Thử lại</b-button>
+      </div>
+      <iframe v-else :src="declarationPreview.url" class="invoice-preview-frame declaration-preview-frame" title="Tờ khai" />
+      <template #modal-footer>
+        <div class="modal-footer-spread">
+          <b-button size="sm" variant="light" @click="closeDeclarationPreview">Đóng</b-button>
+          <div class="modal-footer-actions">
+            <b-dropdown text="Tải xuống" variant="success" size="sm">
+              <b-dropdown-item @click="downloadDeclarationPdf">
+                <i class="fas fa-file-pdf mr-1" /> Tải PDF
+              </b-dropdown-item>
+              <b-dropdown-item @click="downloadXml(declarationPreview.item)">
+                <i class="fas fa-file-code mr-1" /> Tải XML
+              </b-dropdown-item>
+            </b-dropdown>
+            <b-button size="sm" variant="info" :disabled="!declarationPreview.url" @click="printDeclaration">
+              <i class="fas fa-print mr-1" /> In tờ khai
+            </b-button>
+          </div>
         </div>
       </template>
     </b-modal>
@@ -246,6 +276,7 @@ export default {
       historyBusy: false,
       historyRows: [],
       historyForId: null,
+      declarationPreview: { item: null, url: '', loading: false, error: '', generation: 0 },
     }
   },
   created() {
@@ -253,6 +284,7 @@ export default {
   },
   beforeDestroy() {
     if (this.signaturePollCancel) this.signaturePollCancel()
+    this.releaseDeclarationPreview()
   },
   methods: {
     formatDate(d) {
@@ -489,6 +521,54 @@ export default {
       } catch (e) {
         // Lỗi đã được interceptor axios xử lý
       }
+    },
+    releaseDeclarationPreview() {
+      if (this.declarationPreview.url) URL.revokeObjectURL(this.declarationPreview.url)
+      this.declarationPreview.url = ''
+    },
+    async viewDeclaration(item) {
+      const id = item && (item.id || item.ID || item.Id)
+      if (!id) return
+      this.releaseDeclarationPreview()
+      const generation = this.declarationPreview.generation + 1
+      this.declarationPreview = { item, url: '', loading: true, error: '', generation }
+      this.$refs.declarationPreviewModal.show()
+      try {
+        const res = await axios.get(`/register-invoices/${id}/view`, { responseType: 'blob', headers: { Accept: 'text/html' }, meta: { suppressGlobalErrorToast: true } })
+        if (this.declarationPreview.generation !== generation) return
+        this.declarationPreview.url = URL.createObjectURL(new Blob([res.data], { type: 'text/html' }))
+      } catch (e) {
+        if (this.declarationPreview.generation === generation) this.declarationPreview.error = e?.response?.status === 403 ? 'Bạn không có quyền xem tờ khai này.' : 'Không tải được bản xem tờ khai.'
+      } finally {
+        if (this.declarationPreview.generation === generation) this.declarationPreview.loading = false
+      }
+    },
+    retryDeclarationPreview() {
+      if (this.declarationPreview.item) this.viewDeclaration(this.declarationPreview.item)
+    },
+    closeDeclarationPreview() {
+      this.$refs.declarationPreviewModal.hide()
+      this.releaseDeclarationPreview()
+      this.declarationPreview.item = null
+    },
+    async downloadDeclarationPdf() {
+      const item = this.declarationPreview.item
+      if (!item) return
+      try {
+        const res = await axios.get(`/register-invoices/${item.id}/download-pdf`, { responseType: 'blob', headers: { Accept: 'application/pdf' } })
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `to-khai-hddt_${item.id}.pdf`
+        document.body.appendChild(link); link.click(); document.body.removeChild(link); URL.revokeObjectURL(url)
+      } catch (e) {
+        toastError(e?.response?.data?.message || 'Không tải được PDF tờ khai.', 'REGISTER_PDF_DOWNLOAD')
+      }
+    },
+    printDeclaration() {
+      if (!this.declarationPreview.url) return
+      const frame = this.$el.querySelector('.declaration-preview-frame')
+      if (frame && frame.contentWindow) frame.contentWindow.print()
     },
     async updateStatus(id, status) {
       try {
@@ -740,5 +820,21 @@ export default {
 .text-wrap-anywhere {
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.declaration-preview-frame {
+  width: 100%;
+  height: 78vh;
+  max-height: calc(100vh - 142px);
+  border: 0;
+  background: #f4f6f8;
+}
+
+.declaration-preview-state {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
 }
 </style>

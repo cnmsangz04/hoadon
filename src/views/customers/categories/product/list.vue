@@ -1,6 +1,6 @@
 ﻿<template>
     <div class="container-fluid py-3 product-list">
-        <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
             <h4 class="mb-0 font-weight-bold">
                 Danh mục hàng hóa
             </h4>

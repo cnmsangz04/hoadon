@@ -5,37 +5,45 @@ import org.springframework.stereotype.Component;
 import vn.hoadon.invoice.template.catalog.InvoiceFieldCatalog;
 import vn.hoadon.invoice.template.catalog.InvoiceCatalogSnapshot;
 import vn.hoadon.invoice.template.service.TemplateException;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Component
 public class JsonLayoutCompiler {
     public static final String SCHEMA_VERSION = "invoice-layout/1";
-    public static final String COMPILER_VERSION = "layout-compiler/6";
-    private static final Set<String> FORMATTERS = Set.of("plainText", "moneyByCurrency", "decimal", "date", "invoiceNumber");
-    private static final Set<String> TYPES = Set.of("stack", "columns", "text", "field", "image", "itemsTable", "taxSummaryTable", "feesTable", "relatedInvoice", "totals", "signatureSummary", "divider", "spacer", "pageBreak", "table");
+    public static final String COMPILER_VERSION = "layout-compiler/7";
+    private static final Set<String> FORMATTERS = Set.of("plainText", "moneyByCurrency", "decimal", "date", "dateTime", "invoiceNumber");
+    private static final Set<String> TYPES = Set.of("stack", "columns", "text", "field", "checkbox", "image", "itemsTable", "taxSummaryTable", "feesTable", "relatedInvoice", "totals", "signatureSummary", "divider", "spacer", "pageBreak", "table", "emptyTable");
     private final InvoiceFieldCatalog catalog;
 
     public JsonLayoutCompiler(InvoiceFieldCatalog catalog) { this.catalog = catalog; }
 
-    public InvoiceCatalogSnapshot catalogSnapshot(JsonNode layout) { return catalog.snapshot(layout.path("fieldCatalogVersion").asText()); }
+    public InvoiceCatalogSnapshot catalogSnapshot(JsonNode layout) {
+        int documentType = layout.path("documentType").asInt(TemplateDocumentType.INVOICE);
+        return catalog.snapshot(layout.path("fieldCatalogVersion").asText()).forDocumentType(documentType);
+    }
 
     public Set<String> validate(JsonNode layout, boolean publishing) {
         return validate(layout, publishing, null, null);
     }
 
     public Set<String> validate(JsonNode layout, boolean publishing, Integer category, Integer stockIssueType) {
-        properties(layout, Set.of("schemaVersion", "fieldCatalogVersion", "page", "theme", "fontFamilies", "assets", "body"));
+        properties(layout, Set.of("schemaVersion", "documentType", "fieldCatalogVersion", "page", "theme", "fontFamilies", "assets", "body"));
+        int documentType = TemplateDocumentType.require(layout.path("documentType").asInt(TemplateDocumentType.INVOICE));
         if (!SCHEMA_VERSION.equals(layout.path("schemaVersion").asText()) || layout.path("fieldCatalogVersion").asText().isBlank()) {
             fail("Phiên bản layout hoặc danh mục trường không được hỗ trợ");
         }
         var definitions = catalogSnapshot(layout);
-        if (category != null) definitions = definitions.forInvoiceType(category, stockIssueType);
+        if (documentType == TemplateDocumentType.INVOICE && category != null) definitions = definitions.forInvoiceType(category, stockIssueType);
         JsonNode page = layout.path("page");
         properties(page, Set.of("format", "orientation", "marginMm"));
         choice(page, "format", Set.of("A4", "A5"), "A4");
@@ -84,7 +92,7 @@ public class JsonLayoutCompiler {
     private void validateBlock(JsonNode block, JsonNode layout, Set<String> ids, Set<String> bindings, String group,
                                int depth, boolean conditional, InvoiceCatalogSnapshot definitions) {
         if (depth > 16 || ids.size() >= 500) fail("Bố cục vượt giới hạn độ sâu hoặc số khối");
-        properties(block, Set.of("id", "type", "children", "style", "position", "headerStyle", "cellStyle", "condition", "text", "fieldKey", "formatter", "label", "asset", "widthMm", "heightMm", "gapMm", "ratios", "columns", "dataSource", "repeatHeader", "rowSplitPolicy"));
+        properties(block, Set.of("id", "type", "children", "style", "position", "headerStyle", "cellStyle", "condition", "text", "prefix", "fieldKey", "formatter", "label", "blankLineMm", "asset", "widthMm", "heightMm", "gapMm", "ratios", "columns", "dataSource", "repeatHeader", "rowSplitPolicy", "signatureRole", "checkedValue", "minDisplayRows", "numberLabel"));
         String id = block.path("id").asText();
         if (!id.matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}") || !ids.add(id)) fail("ID khối thiếu, trùng hoặc không hợp lệ");
         String type = block.path("type").asText();
@@ -99,6 +107,7 @@ public class JsonLayoutCompiler {
         number(block, "gapMm", 0, 20, 2);
         number(block, "widthMm", 1, 270, 30);
         number(block, "heightMm", 1, 150, 10);
+        number(block, "blankLineMm", 10, 240, 100);
         boolean hasCondition = conditional || block.has("condition");
         if (block.has("condition")) validateCondition(block.get("condition"), 0, definitions);
         if (type.equals("field")) {
@@ -107,9 +116,46 @@ public class JsonLayoutCompiler {
             if (!hasCondition) bindings.add(key);
             validateFormatter(block);
         }
+        if (type.equals("checkbox")) {
+            validateField(block.path("fieldKey").asText(), group, definitions);
+            if (!block.path("text").isTextual() || block.path("text").asText().length() > 5000
+                    || (block.has("prefix") && (!block.path("prefix").isTextual() || block.path("prefix").asText().length() > 100))) {
+                fail("Nội dung checkbox không hợp lệ");
+            }
+            if (!block.path("checkedValue").isValueNode()) fail("Giá trị checkbox không hợp lệ");
+            if (!hasCondition) bindings.add(block.path("fieldKey").asText());
+        }
+        if (type.equals("signatureSummary")) {
+            String role = block.path("signatureRole").asText("");
+            if (definitions.documentType() == TemplateDocumentType.ERROR_NOTICE) {
+                if (!Set.of("NNT", "NMua").contains(role)) fail("Vai trò chữ ký thông báo không hợp lệ");
+            } else if (definitions.documentType() == TemplateDocumentType.REGISTER_INVOICE) {
+                if (!"NNT".equals(role)) fail("Vai trò chữ ký tờ khai không hợp lệ");
+            } else if (!role.isBlank()) {
+                fail("Vai trò chữ ký chỉ được dùng cho thông báo sai sót");
+            }
+        }
         if (type.equals("text") && (!block.path("text").isTextual() || block.path("text").asText().length() > 5000)) fail("Nội dung text không hợp lệ");
         if (type.equals("image") && !layout.path("assets").has(block.path("asset").asText())) fail("Ảnh chưa có trong manifest");
-        if (type.endsWith("Table") || type.equals("table")) {
+        if (type.equals("emptyTable")) {
+            validateStyle(block.path("headerStyle"));
+            validateStyle(block.path("cellStyle"));
+            JsonNode columns = block.path("columns");
+            if (!columns.isArray() || columns.isEmpty() || columns.size() > 15) fail("Số cột bảng trống không hợp lệ");
+            double total = 0;
+            Set<String> columnIds = new HashSet<>();
+            for (JsonNode column : columns) {
+                properties(column, Set.of("id", "label", "numberLabel", "widthPercent", "style"));
+                validateStyle(column.path("style"));
+                String columnId = column.path("id").asText();
+                if (!columnId.matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}") || !columnIds.add(columnId)) fail("ID cột không hợp lệ");
+                if (!column.path("label").isTextual() || !column.path("numberLabel").isTextual()) fail("Tiêu đề cột trống không hợp lệ");
+                total += number(column, "widthPercent", 1, 100, 0);
+            }
+            if (Math.abs(total - 100) > 0.01) fail("Tổng độ rộng cột phải bằng 100%");
+            number(block, "minDisplayRows", 1, 100, 1);
+        }
+        if (!type.equals("emptyTable") && (type.endsWith("Table") || type.equals("table"))) {
             validateStyle(block.path("headerStyle"));
             validateStyle(block.path("cellStyle"));
             String expected = type.equals("table") ? block.path("dataSource").asText() : switch (type) { case "itemsTable" -> "items"; case "feesTable" -> "fees"; default -> "taxGroups"; };
@@ -136,6 +182,7 @@ public class JsonLayoutCompiler {
             }
             if (Math.abs(total - 100) > 0.01) fail("Tổng độ rộng cột phải bằng 100%");
             choice(block, "rowSplitPolicy", Set.of("splitIfOversized"), "splitIfOversized");
+            number(block, "minDisplayRows", 1, 100, 1);
         }
         JsonNode children = block.path("children");
         if ("signatureSummary".equals(type) && !block.has("children")) return;
@@ -197,7 +244,7 @@ public class JsonLayoutCompiler {
         String family = theme.path("fontAssetFamily").asText("body");
         String css = "@page{size:" + page.path("format").asText("A4") + " " + page.path("orientation").asText("portrait") + ";margin:" + margin + "}"
                 + "*{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:'invoice-" + family + "';font-size:" + theme.path("fontSizePt").asText("10") + "pt;line-height:" + theme.path("lineHeight").asText("1.3") + ";color:" + theme.path("color").asText("#000000") + "}"
-                + ".block{overflow-wrap:anywhere;min-width:0;transform:translate(var(--block-x,0mm),var(--block-y,0mm))}.text{white-space:pre-wrap}.stack,.totals{display:flex;flex-direction:column}.columns{display:flex;align-items:stretch}.columns>.block{flex:1}.columns>.block[data-width-fixed]{flex:0 0 auto}.columns>.block[data-height-fixed]{align-self:flex-start}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:1.5mm;border:.2mm solid #cbd5e1;vertical-align:top;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}tr.oversized{break-inside:auto}.totals,.signature,.signatureSummary{break-inside:avoid}.signature,.signatureSummary{text-align:center}.signature-valid-box{position:relative;display:inline-block;width:100%;height:100%;min-height:100%;margin-top:2mm;border:.25mm solid #174a8b;padding:2mm 3mm;text-align:left;color:#f00;font-size:9pt;line-height:1.35}.signature-valid-box-children{margin-top:0;border:0;padding:0}.signature-valid-box>.block{width:max-content;max-width:100%}.signature-valid-title{margin-bottom:1mm}.signatureSummary:not([style*='width']) .signature-valid-box{width:62mm;height:auto;min-height:0}.signature-valid-check{position:absolute;left:50%;top:50%;width:10mm;height:8mm;display:block;line-height:0;opacity:.72;transform:translate(-50%,-50%)}.signature-valid-check svg{display:block;width:100%;height:100%;overflow:visible}.divider hr{margin:0;border:0;border-top:.25mm solid currentColor}.page-break{break-before:page}img{max-width:100%;object-fit:contain}p{margin:0}";
+                + ".block{overflow-wrap:anywhere;min-width:0;transform:translate(var(--block-x,0mm),var(--block-y,0mm))}.text{white-space:pre-wrap}.field-blank-line{display:inline-block;height:.9em;border-bottom:.25mm dotted currentColor;vertical-align:baseline}.stack,.totals{display:flex;flex-direction:column}.columns{display:flex;align-items:stretch}.columns>.block{flex:1}.columns>.block[data-width-fixed]{flex:0 0 auto}.columns>.block[data-height-fixed]{align-self:flex-start}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:1.5mm;border:.2mm solid #cbd5e1;vertical-align:top;overflow-wrap:anywhere}th:first-child,td:first-child{white-space:nowrap;overflow-wrap:normal}thead{display:table-header-group}tr{break-inside:avoid}tr.oversized{break-inside:auto}.totals,.signature,.signatureSummary{break-inside:avoid}.signature,.signatureSummary{text-align:center}.signature-valid-box{position:relative;display:inline-block;width:100%;height:100%;min-height:100%;margin-top:2mm;border:.25mm solid #174a8b;padding:2mm 3mm;text-align:left;color:#f00;font-size:9pt;line-height:1.35}.signature-valid-box-children{margin-top:0;border:0;padding:0}.signature-valid-box>.block{width:max-content;max-width:100%}.signature-valid-title{margin-bottom:1mm}.signatureSummary:not([style*='width']) .signature-valid-box{width:62mm;height:auto;min-height:0}.signature-valid-check{position:absolute;left:50%;top:50%;width:10mm;height:8mm;display:block;line-height:0;opacity:.72;transform:translate(-50%,-50%)}.signature-valid-check svg{display:block;width:100%;height:100%;overflow:visible}.divider hr{margin:0;border:0;border-top:.25mm solid currentColor}.page-break{break-before:page}img{max-width:100%;object-fit:contain}p{margin:0}";
         boolean landscape = "landscape".equals(page.path("orientation").asText());
         boolean a5 = "A5".equals(page.path("format").asText());
         double shortSide = a5 ? 148 : 210, longSide = a5 ? 210 : 297;
@@ -224,10 +271,23 @@ public class JsonLayoutCompiler {
             case "text" -> out.append(escape(block.path("text").asText()));
             case "field" -> {
                 if (!block.path("label").asText().isBlank()) out.append("<span>").append(escape(block.path("label").asText())).append(": </span>");
-                out.append(escape(format(data.get(block.path("fieldKey").asText()), block.path("formatter").asText("plainText"))));
+                String value = format(data.get(block.path("fieldKey").asText()), block.path("formatter").asText("plainText"));
+                if (value.isBlank() && block.has("blankLineMm")) {
+                    out.append("<span class=\"field-blank-line\" style=\"width:")
+                            .append(block.path("blankLineMm").asText()).append("mm\"></span>");
+                } else {
+                    out.append(escape(value));
+                }
+            }
+            case "checkbox" -> {
+                Object value = data.get(block.path("fieldKey").asText());
+                boolean checked = String.valueOf(value).equals(block.path("checkedValue").asText())
+                        || (value instanceof Boolean b && b && "1".equals(block.path("checkedValue").asText()));
+                out.append(escape(block.path("prefix").asText(""))).append(checked ? "☑ " : "☐ ").append(escape(block.path("text").asText()));
             }
             case "image" -> out.append("<img alt=\"\" src=\"https://invoice-assets.invalid/").append(layout.path("assets").path(block.path("asset").asText()).path("assetId").asLong()).append("\" style=\"width:").append(block.path("widthMm").asText("30")).append("mm;height:").append(block.path("heightMm").asText("15")).append("mm\">");
             case "itemsTable", "taxSummaryTable", "feesTable", "table" -> renderTable(block, data, out);
+            case "emptyTable" -> renderEmptyTable(block, out);
             case "divider" -> out.append("<hr>");
             case "spacer" -> out.append("<div style=\"height:").append(block.path("heightMm").asText("5")).append("mm\"></div>");
             case "pageBreak" -> out.append("<div class=\"page-break\"></div>");
@@ -238,6 +298,24 @@ public class JsonLayoutCompiler {
     }
 
     private void renderSignatureSummary(JsonNode block, JsonNode layout, Map<String, Object> data, StringBuilder out) {
+        String role = block.path("signatureRole").asText("");
+        if (Set.of("NNT", "NMua").contains(role)) {
+            String prefix = "NNT".equals(role)
+                    ? (data.containsKey("presentation.declarationNntSignaturePresent") ? "presentation.declarationNntSignature" : "presentation.noticeNntSignature")
+                    : "presentation.noticeBuyerSignature";
+            boolean present = "true".equalsIgnoreCase(String.valueOf(data.getOrDefault(prefix + "Present", "false")));
+            if (!present) return;
+            boolean verified = "true".equalsIgnoreCase(String.valueOf(data.getOrDefault(prefix + "Verified", "false")));
+            String signer = escape(String.valueOf(data.getOrDefault(prefix + "Signer", "")));
+            String signedAt = escape(String.valueOf(data.getOrDefault(prefix + "SignedAt", "")));
+            out.append("<div class=\"signature-valid-box\"><div class=\"signature-valid-title\">")
+                    .append(verified ? "Signature Valid" : "Đã ký số").append("</div>");
+            if (!signer.isBlank()) out.append("<div>Ký bởi: ").append(signer).append("</div>");
+            if (!signedAt.isBlank()) out.append("<div>Ký ngày: ").append(signedAt).append("</div>");
+            if (verified) out.append(signatureValidMark());
+            out.append("</div>");
+            return;
+        }
         JsonNode children = block.path("children");
         if (children.isArray() && !children.isEmpty()) {
             boolean blockHasFrame = block.path("style").path("borderWidthMm").asDouble(0) > 0;
@@ -315,7 +393,31 @@ public class JsonLayoutCompiler {
                 for (JsonNode column : columns) out.append("<td style=\"").append(style(block.path("cellStyle"))).append(style(column.path("style"))).append("\">").append(escape(format(values.get(column.path("fieldKey").asText()), column.path("formatter").asText("plainText")))).append("</td>");
                 out.append("</tr>");
         }
+        int minRows = block.path("minDisplayRows").asInt(1);
+        for (int i = rows.size(); i < minRows; i++) {
+            out.append("<tr>");
+            for (JsonNode column : columns) out.append("<td style=\"").append(style(block.path("cellStyle"))).append(style(column.path("style"))).append("\">&nbsp;</td>");
+            out.append("</tr>");
+        }
         out.append("</tbody></table>");
+    }
+
+    private void renderEmptyTable(JsonNode block, StringBuilder out) {
+        out.append("<table><colgroup>");
+        for (JsonNode column : block.path("columns")) out.append("<col style=\"width:").append(column.path("widthPercent").asText()).append("%\">");
+        out.append("</colgroup><thead><tr>");
+        for (JsonNode column : block.path("columns")) {
+            out.append("<th style=\"").append(style(block.path("headerStyle"))).append(style(column.path("style"))).append("\">")
+                    .append(escape(column.path("label").asText())).append("</th>");
+        }
+        out.append("</tr><tr>");
+        for (JsonNode column : block.path("columns")) {
+            out.append("<th style=\"").append(style(block.path("headerStyle"))).append(style(column.path("style"))).append("font-weight:400;\">")
+                    .append(escape(column.path("numberLabel").asText())).append("</th>");
+        }
+        out.append("</tr></thead><tbody><tr>");
+        for (JsonNode column : block.path("columns")) out.append("<td style=\"").append(style(block.path("cellStyle"))).append(style(column.path("style"))).append("\">&nbsp;</td>");
+        out.append("</tr></tbody></table>");
     }
 
     private boolean matches(JsonNode node, Map<String, Object> data) {
@@ -356,6 +458,15 @@ public class JsonLayoutCompiler {
                 return new DecimalFormat("#,##0.####################", symbols).format(new BigDecimal(text));
             }
             if (formatter.equals("date")) return LocalDate.parse(text).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            if (formatter.equals("dateTime")) {
+                try { return OffsetDateTime.parse(text).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")); }
+                catch (RuntimeException ignored) { }
+                try { return Instant.parse(text).atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")); }
+                catch (RuntimeException ignored) { }
+                try { return LocalDateTime.parse(text).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")); }
+                catch (RuntimeException ignored) { }
+                return LocalDate.parse(text).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            }
         } catch (RuntimeException ex) { throw TemplateException.invalid("INVALID_FIELD_VALUE", "Dữ liệu không đúng định dạng " + formatter); }
         return text;
     }

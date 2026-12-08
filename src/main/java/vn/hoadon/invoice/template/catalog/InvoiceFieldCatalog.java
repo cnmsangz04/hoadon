@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.hoadon.invoice.template.persistence.*;
 import vn.hoadon.invoice.template.service.TemplateException;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 import vn.hoadon.invoice.template.storage.DocumentStorage;
 
 import java.time.*;
@@ -79,6 +80,10 @@ public class InvoiceFieldCatalog {
         }
     }
 
+    public InvoiceCatalogSnapshot latestForDocumentType(int documentType) {
+        return latest().forDocumentType(documentType);
+    }
+
     /**
      * Existing layouts can keep an older catalog version. Keep the two XML
      * document fields available in those snapshots after the old CONTEXT
@@ -130,7 +135,7 @@ public class InvoiceFieldCatalog {
                     "invoice.other.TTinMTCuu.DLieu", "Mã tra cứu hóa đơn",
                     "DLHDon/TTKhac/TTin[TTruong='MTCuu']/DLieu", dataset, 1010));
         }
-        return new InvoiceCatalogSnapshot(source.code(), groups, datasets, fields).withDerivedScopes();
+        return new InvoiceCatalogSnapshot(source.code(), groups, datasets, fields, source.documentType()).withDerivedScopes();
     }
 
     private InvoiceCatalogSnapshot.Field compatibilityField(
@@ -167,7 +172,8 @@ public class InvoiceFieldCatalog {
                                                 group.getRootPath(),
                                                 group.getSortOrder(),
                                                 group.isActive(),
-                                                group.getLockVersion()))
+                                                group.getLockVersion(),
+                                                group.getDocumentType()))
                         .toList();
         List<InvoiceCatalogSnapshot.Dataset> datasetDefinitions = new ArrayList<>();
         datasetDefinitions.add(
@@ -221,7 +227,7 @@ public class InvoiceFieldCatalog {
                             field.getApplicableInvoiceTypes()));
         }
         return new InvoiceCatalogSnapshot(
-                structure.code(), groupDefinitions, datasetDefinitions, definitions);
+                structure.code(), groupDefinitions, datasetDefinitions, definitions, null);
     }
 
     private String datasetParent(String code, Set<String> datasetCodes) {

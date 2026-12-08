@@ -31,9 +31,6 @@ public class KnowledgeChunker {
 
         for (Block block : blocks) {
             if (block.text().length() > properties.getChunkMaxCharacters()) {
-                if (block.atomic()) {
-                    throw new IllegalArgumentException("Bảng hoặc code block quá lớn, vui lòng chia nhỏ tài liệu");
-                }
                 for (Block split : splitLargeBlock(block)) {
                     if (wouldOverflow(current, split.text())) {
                         addChunk(result, current, currentHeading, startLine, endLine);

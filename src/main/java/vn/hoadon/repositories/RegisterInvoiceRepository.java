@@ -3,6 +3,8 @@ package vn.hoadon.repositories;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,6 +15,11 @@ import java.util.Optional;
 
 @Repository
 public interface RegisterInvoiceRepository extends JpaRepository<RegisterInvoiceEntity, Long> {
+    Optional<RegisterInvoiceEntity> findByIdAndCompanyId(Long id, Long companyId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from RegisterInvoiceEntity r where r.id = :id and r.companyId = :companyId")
+    Optional<RegisterInvoiceEntity> lockByIdAndCompanyId(@Param("id") Long id, @Param("companyId") Long companyId);
     List<RegisterInvoiceEntity> findByCompanyIdOrderByCreatedAtDesc(Long companyId);
     List<RegisterInvoiceEntity> findByUserIdOrderByCreatedAtDesc(Long userId);
 

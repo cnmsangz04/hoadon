@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "invoice-layout/1",
+  "documentType": 1,
+  "fieldCatalogVersion": "CURRENT",
+  "page": {
+    "format": "A4",
+    "orientation": "portrait",
+    "marginMm": { "top": 11, "right": 20, "bottom": 15, "left": 31 }
+  },
+  "theme": {
+    "fontAssetFamily": "body",
+    "fontSizePt": 11,
+    "lineHeight": 1.2,
+    "color": "#000000"
+  },
+  "fontFamilies": {},
+  "assets": {},
+  "body": {
+    "id": "noticeBody",
+    "type": "stack",
+    "gapMm": 1.4,
+    "style": {},
+    "children": [
+      { "id": "topBox", "type": "columns", "gapMm": 2, "style": {}, "children": [
+        { "id": "topLeft", "type": "spacer", "heightMm": 1, "style": {} },
+        { "id": "formCodeBox", "type": "stack", "gapMm": 0, "style": { "borderWidthMm": 0.25, "borderColor": "#000000", "paddingMm": 0.8 }, "children": [
+          { "id": "formNumber", "type": "field", "fieldKey": "notice.MSo", "formatter": "plainText", "style": { "fontWeight": 700, "textAlign": "center" }, "label": "Mẫu số" },
+          { "id": "legalNote", "type": "text", "text": "(Kèm theo Thông tư số 91/2026/TT-BTC\nngày 30 tháng 6 năm 2026 của Bộ trưởng Bộ Tài chính)", "style": { "fontStyle": "italic", "fontSizePt": 9, "textAlign": "center" } }
+        ], "widthMm": 81 }
+      ] },
+      { "id": "national", "type": "text", "text": "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "style": { "fontWeight": 700, "fontSizePt": 13, "textAlign": "center" } },
+      { "id": "motto", "type": "text", "text": "Độc lập - Tự do - Hạnh phúc", "style": { "fontWeight": 700, "fontSizePt": 12, "textAlign": "center" } },
+      { "id": "nationalRule", "type": "text", "text": "-------------", "style": { "fontWeight": 700, "textAlign": "center" } },
+      { "id": "title", "type": "text", "text": "THÔNG BÁO HÓA ĐƠN ĐIỆN TỬ ĐÃ LẬP SAI", "style": { "fontWeight": 700, "fontSizePt": 14, "textAlign": "center" } },
+      { "id": "taxAuthority", "type": "field", "fieldKey": "notice.TCQT", "formatter": "plainText", "style": { "textAlign": "center" }, "label": "Kính gửi" },
+      { "id": "taxpayer", "type": "field", "fieldKey": "notice.TNNT", "formatter": "plainText", "style": {}, "label": "Tên người nộp thuế" },
+      { "id": "taxcode", "type": "field", "fieldKey": "notice.MST", "formatter": "plainText", "style": {}, "label": "Mã số thuế" },
+      { "id": "intro", "type": "text", "text": "Người nộp thuế thông báo về việc hóa đơn điện tử đã lập sai như sau:", "style": {} },
+      { "id": "noticeTable", "type": "table", "dataSource": "noticeRows", "repeatHeader": true, "rowSplitPolicy": "splitIfOversized", "style": {},
+        "headerStyle": { "borderWidthMm": 0.25, "borderColor": "#000000", "paddingMm": 0.8, "fontSizePt": 9, "fontWeight": 700, "textAlign": "center" },
+        "cellStyle": { "borderWidthMm": 0.25, "borderColor": "#000000", "paddingMm": 0.8, "fontSizePt": 9, "textAlign": "center" },
+        "columns": [
+          { "id": "col1", "headerGroup": "STT", "label": "(1)", "fieldKey": "noticeRows.STT", "widthPercent": 6, "formatter": "plainText", "style": { "textAlign": "center" } },
+          { "id": "col2", "headerGroup": "Mã CQT cấp", "label": "(2)", "fieldKey": "noticeRows.MCCQT", "widthPercent": 11, "formatter": "plainText", "style": { "textAlign": "left" } },
+          { "id": "col3", "headerGroup": "Ký hiệu mẫu hóa đơn", "label": "(3)", "fieldKey": "noticeRows.KHMSHDon", "widthPercent": 10, "formatter": "plainText", "style": { "textAlign": "center" } },
+          { "id": "col4", "headerGroup": "Ký hiệu hóa đơn", "label": "(4)", "fieldKey": "noticeRows.KHHDon", "widthPercent": 11, "formatter": "plainText", "style": { "textAlign": "center" } },
+          { "id": "col5", "headerGroup": "Số hóa đơn điện tử", "label": "(5)", "fieldKey": "noticeRows.SHDon", "widthPercent": 9, "formatter": "plainText", "style": { "textAlign": "center" } },
+          { "id": "col6", "headerGroup": "Ngày lập hóa đơn", "label": "(6)", "fieldKey": "noticeRows.Ngay", "widthPercent": 12, "formatter": "date", "style": { "textAlign": "center" } },
+          { "id": "col7", "headerGroup": "Loại hóa đơn điện tử", "label": "(7)", "fieldKey": "noticeRows.InvoiceTypeLabel", "widthPercent": 14, "formatter": "plainText", "style": { "textAlign": "left" } },
+          { "id": "col8", "headerGroup": "Thông báo/ Giải trình", "label": "(8)", "fieldKey": "noticeRows.NotificationLabel", "widthPercent": 12, "formatter": "plainText", "style": { "textAlign": "center" } },
+          { "id": "col9", "headerGroup": "Lý do/Thông báo của CQT", "label": "(9)", "fieldKey": "noticeRows.LDo", "widthPercent": 15, "formatter": "plainText", "style": { "textAlign": "left" } }
+        ]
+      },
+      { "id": "noteTitle", "type": "text", "text": "Ghi chú:", "style": { "fontWeight": 700 } },
+      { "id": "note2", "type": "text", "text": "(2): Mã CQT cấp đối với hóa đơn có mã của CQT, hóa đơn không có mã của CQT để trống.", "style": {} },
+      { "id": "note8", "type": "text", "text": "(8): Trường hợp hóa đơn điện tử đã lập sai và người bán thực hiện Thông báo/Trường hợp CQT thông báo thì người nộp thuế giải trình.", "style": {} },
+      { "id": "beforeSign", "type": "spacer", "heightMm": 7, "style": {} },
+      { "id": "signatures", "type": "columns", "gapMm": 3, "style": {}, "children": [
+        { "id": "buyerSign", "type": "stack", "gapMm": 1, "style": {}, "children": [
+          { "id": "buyerTop", "type": "spacer", "heightMm": 5, "style": {} },
+          { "id": "buyerTitle", "type": "text", "text": "NGƯỜI MUA", "style": { "fontWeight": 700, "textAlign": "center" } },
+          { "id": "buyerNote", "type": "text", "text": "(Chữ ký số của người mua nếu có)", "style": { "textAlign": "center" } },
+          { "id": "buyerSignature", "type": "signatureSummary", "signatureRole": "NMua", "style": { "textAlign": "center" } }
+        ], "widthMm": 55 },
+        { "id": "nntSign", "type": "stack", "gapMm": 1, "style": {}, "children": [
+          { "id": "dateLine", "type": "field", "fieldKey": "notice.DateLine", "formatter": "plainText", "style": { "textAlign": "center" } },
+          { "id": "nntTitle", "type": "text", "text": "NGƯỜI NỘP THUẾ hoặc\nĐẠI DIỆN HỢP PHÁP CỦA NGƯỜI NỘP THUẾ", "style": { "fontWeight": 700, "textAlign": "center" } },
+          { "id": "nntNote", "type": "text", "text": "(Chữ ký số, chữ ký điện tử của người nộp thuế)", "style": { "textAlign": "center" } },
+          { "id": "nntSignature", "type": "signatureSummary", "signatureRole": "NNT", "style": { "textAlign": "center" } }
+        ] }
+      ] }
+    ]
+  }
+}

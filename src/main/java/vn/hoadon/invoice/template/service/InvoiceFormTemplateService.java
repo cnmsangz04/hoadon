@@ -11,7 +11,11 @@ import java.util.Objects;
 
 @Service
 public class InvoiceFormTemplateService {
-    public record InvoiceType(Integer category, Integer stockIssueType) {}
+    public record InvoiceType(Integer category, Integer stockIssueType, Integer documentType) {
+        public InvoiceType(Integer category, Integer stockIssueType) {
+            this(category, stockIssueType, TemplateDocumentType.INVOICE);
+        }
+    }
 
     private final FormInvoiceRepository forms;
     private final InvoiceTemplateVersionRepository versions;
@@ -36,9 +40,9 @@ public class InvoiceFormTemplateService {
             return details;
         }
         var details = form.getTemplateVersionId() == null
-                ? templates.create(form.getName(), form.getCategory(), form.getStockIssueType(), null,
+                ? templates.create(form.getName(), form.getCategory(), form.getStockIssueType(), form.getDocumentType(), null,
                 access.systemManager(), key, access, initialLayout)
-                : templates.clonePublished(form.getName(), form.getCategory(), form.getTemplateVersionId(), access.systemManager(), key, access);
+                : templates.clonePublished(form.getName(), form.getCategory(), form.getDocumentType(), form.getTemplateVersionId(), access.systemManager(), key, access);
         form.setTemplateId(details.template().getId());
         if (!details.versions().isEmpty()) form.setTemplateVersionId(details.versions().getFirst().getId());
         forms.saveAndFlush(form);
@@ -59,7 +63,7 @@ public class InvoiceFormTemplateService {
                 : !Objects.equals(form.getSystem(), 0) || !Objects.equals(form.getCompanyId(), access.companyId())) {
             throw TemplateException.missing();
         }
-        return new InvoiceType(form.getCategory(), form.getStockIssueType());
+        return new InvoiceType(form.getCategory(), form.getStockIssueType(), form.getDocumentType());
     }
 
     @Transactional
@@ -126,6 +130,9 @@ public class InvoiceFormTemplateService {
         }
         var template = templates.require(form.getTemplateId(), access, false);
         validateOwnership(form, template, access);
+        if (!Objects.equals(template.getDocumentType(), form.getDocumentType())) {
+            throw TemplateException.invalid("TEMPLATE_BINDING_INVALID", "Loại chứng từ của form và template không khớp");
+        }
         if (!Objects.equals(template.getCategory(), form.getCategory())) {
             throw TemplateException.invalid("TEMPLATE_INCOMPATIBLE", "Loại hóa đơn của form và template không khớp");
         }

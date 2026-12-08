@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 login-sessions">
-    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3 flex-wrap">
       <div>
         <h4 class="mb-1 font-weight-bold">Phiên đăng nhập</h4>
       </div>

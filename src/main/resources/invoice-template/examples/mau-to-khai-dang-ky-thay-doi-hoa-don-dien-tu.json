@@ -1,0 +1,1382 @@
+{
+  "schemaVersion": "invoice-layout/1",
+  "documentType": 2,
+  "fieldCatalogVersion": "CURRENT",
+  "page": {
+    "format": "A4",
+    "orientation": "portrait",
+    "marginMm": {
+      "top": 18,
+      "right": 18,
+      "bottom": 18,
+      "left": 23
+    }
+  },
+  "theme": {
+    "fontAssetFamily": "body",
+    "fontSizePt": 11,
+    "lineHeight": 1.25,
+    "color": "#000000"
+  },
+  "fontFamilies": {},
+  "assets": {},
+  "body": {
+    "id": "declarationBody",
+    "type": "stack",
+    "gapMm": 1.4,
+    "style": {},
+    "children": [
+      {
+        "id": "top",
+        "type": "columns",
+        "gapMm": 2,
+        "style": {},
+        "children": [
+          {
+            "id": "topBlank",
+            "type": "spacer",
+            "heightMm": 1,
+            "style": {}
+          },
+          {
+            "id": "formBox",
+            "type": "stack",
+            "gapMm": 1.4,
+            "style": {
+              "borderColor": "#000000",
+              "borderWidthMm": 0.2,
+              "paddingMm": 1
+            },
+            "children": [
+              {
+                "id": "formNo",
+                "type": "field",
+                "fieldKey": "declaration.MSo",
+                "formatter": "plainText",
+                "style": {
+                  "textAlign": "center",
+                  "fontWeight": 700
+                },
+                "label": "Mẫu số"
+              },
+              {
+                "id": "formRef",
+                "type": "text",
+                "text": "(Kèm theo Thông tư số 91/2026/TT-BTC ngày 30 tháng 6 năm 2026 của Bộ trưởng Bộ Tài chính)",
+                "style": {
+                  "fontStyle": "italic",
+                  "fontSizePt": 8,
+                  "textAlign": "center"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "country",
+        "type": "text",
+        "text": "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+        "style": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12
+        }
+      },
+      {
+        "id": "motto",
+        "type": "text",
+        "text": "Độc lập - Tự do - Hạnh phúc\n----------------",
+        "style": {
+          "textAlign": "center",
+          "fontWeight": 700
+        }
+      },
+      {
+        "id": "title",
+        "type": "text",
+        "text": "TỜ KHAI\nĐăng ký/thay đổi thông tin sử dụng hóa đơn điện tử",
+        "style": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 13
+        }
+      },
+      {
+        "id": "mode",
+        "type": "columns",
+        "gapMm": 2,
+        "style": {},
+        "children": [
+          {
+            "id": "modeLeft",
+            "type": "spacer",
+            "heightMm": 1,
+            "style": {}
+          },
+          {
+            "id": "modeChecks",
+            "type": "stack",
+            "gapMm": 1.4,
+            "style": {},
+            "children": [
+              {
+                "id": "newMode",
+                "type": "checkbox",
+                "fieldKey": "declaration.HThuc",
+                "text": "Đăng ký mới",
+                "checkedValue": "1",
+                "style": {}
+              },
+              {
+                "id": "changeMode",
+                "type": "checkbox",
+                "fieldKey": "declaration.HThuc",
+                "text": "Thay đổi thông tin",
+                "checkedValue": "2",
+                "style": {}
+              }
+            ]
+          },
+          {
+            "id": "modeRight",
+            "type": "spacer",
+            "heightMm": 1,
+            "style": {}
+          }
+        ]
+      },
+      {
+        "id": "common0",
+        "type": "field",
+        "fieldKey": "declaration.TNNT",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 150,
+        "label": "Tên người nộp thuế"
+      },
+      {
+        "id": "common1",
+        "type": "field",
+        "fieldKey": "declaration.MST",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 170,
+        "label": "Mã số thuế"
+      },
+      {
+        "id": "common2",
+        "type": "field",
+        "fieldKey": "declaration.CQTQLy",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 145,
+        "label": "Cơ quan thuế quản lý"
+      },
+      {
+        "id": "common3",
+        "type": "field",
+        "fieldKey": "declaration.TNDDPLuat",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 110,
+        "label": "Người liên hệ (Đại diện theo pháp luật/ Hộ kinh doanh, cá nhân kinh doanh)"
+      },
+      {
+        "id": "common4",
+        "type": "field",
+        "fieldKey": "declaration.NSDDPLuat",
+        "formatter": "date",
+        "style": {},
+        "blankLineMm": 145,
+        "label": "Ngày tháng năm sinh"
+      },
+      {
+        "id": "common5",
+        "type": "field",
+        "fieldKey": "declaration.Identity",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 95,
+        "label": "Số định danh cá nhân hoặc số hộ chiếu¹"
+      },
+      {
+        "id": "common6",
+        "type": "field",
+        "fieldKey": "declaration.DTDDPLuat",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 85,
+        "label": "Điện thoại liên hệ (Đại diện theo pháp luật/ Hộ kinh doanh, cá nhân kinh doanh)"
+      },
+      {
+        "id": "common7",
+        "type": "field",
+        "fieldKey": "declaration.DCLHe",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 145,
+        "label": "Địa chỉ liên hệ của người nộp thuế"
+      },
+      {
+        "id": "common8",
+        "type": "field",
+        "fieldKey": "declaration.DCTDTu",
+        "formatter": "plainText",
+        "style": {},
+        "blankLineMm": 145,
+        "label": "Thư điện tử của người nộp thuế"
+      },
+      {
+        "id": "intro",
+        "type": "text",
+        "text": "Theo Nghị định số 254/2026/NĐ-CP của Chính phủ, chúng tôi/tôi thuộc đối tượng sử dụng hóa đơn điện tử. Chúng tôi/tôi đăng ký/thay đổi thông tin đã đăng ký với cơ quan thuế về việc sử dụng hóa đơn điện tử như sau:",
+        "style": {}
+      },
+      {
+        "id": "s1",
+        "type": "text",
+        "text": "1. Hình thức hóa đơn:",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "formCheck0",
+        "type": "checkbox",
+        "fieldKey": "declarationForms.CMa",
+        "text": "Hóa đơn điện tử có mã của cơ quan thuế.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "formCheck1",
+        "type": "checkbox",
+        "fieldKey": "declarationForms.CMTMTTien",
+        "text": "Hóa đơn điện tử khởi tạo từ máy tính tiền có mã của cơ quan thuế.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "formCheck2",
+        "type": "checkbox",
+        "fieldKey": "declarationForms.KCMTMTTien",
+        "text": "Hóa đơn điện tử khởi tạo từ máy tính tiền không có mã của cơ quan thuế.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "formCheck3",
+        "type": "checkbox",
+        "fieldKey": "declarationForms.KCMa",
+        "text": "Hóa đơn điện tử không có mã của cơ quan thuế.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "s2",
+        "type": "text",
+        "text": "2. Hình thức gửi dữ liệu hóa đơn điện tử:",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "sendA",
+        "type": "checkbox",
+        "fieldKey": "declarationSend.CodedRoute",
+        "prefix": "a. ",
+        "text": "Trường hợp sử dụng hóa đơn điện tử có mã trên Hệ thống thông tin quản lý thuế hoặc tổ chức cung cấp dịch vụ hóa đơn điện tử được Cục Thuế ủy thác.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "send1",
+        "type": "checkbox",
+        "fieldKey": "declarationSend.NNTDBKKhan",
+        "text": "Doanh nghiệp nhỏ và vừa, hợp tác xã, liên hiệp hợp tác xã, hộ và cá nhân kinh doanh tại địa bàn có điều kiện kinh tế xã hội khó khăn, địa bàn có điều kiện kinh tế xã hội đặc biệt khó khăn (khoản 1 Điều 11 Nghị định số 254/2026/NĐ-CP của Chính phủ).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "send2",
+        "type": "checkbox",
+        "fieldKey": "declarationSend.CQXLTSCong",
+        "text": "Cơ quan thuế hoặc cơ quan được giao nhiệm vụ tổ chức, xử lý tài sản công theo quy định pháp luật về quản lý, sử dụng tài sản công (khoản 2 Điều 11 Nghị định số 254/2026/NĐ-CP của Chính phủ).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "pageBreak1",
+        "type": "pageBreak",
+        "style": {}
+      },
+      {
+        "id": "sendB",
+        "type": "checkbox",
+        "fieldKey": "declarationSend.UncodedRoute",
+        "prefix": "b. ",
+        "text": "Trường hợp sử dụng hóa đơn điện tử không có mã của cơ quan thuế:",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "send3",
+        "type": "checkbox",
+        "fieldKey": "declarationSend.CDLTTDCQT",
+        "text": "Gửi trực tiếp đến cơ quan thuế (điểm b1 khoản 3 Điều 16 Nghị định số 254/2026/NĐ-CP của Chính phủ).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "send4",
+        "type": "checkbox",
+        "fieldKey": "declarationSend.CDLQTCTN",
+        "text": "Gửi qua tổ chức cung cấp dịch vụ hóa đơn điện tử (điểm b2 khoản 3 Điều 16 Nghị định số 254/2026/NĐ-CP của Chính phủ).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "send5",
+        "type": "checkbox",
+        "fieldKey": "declarationSend.TCNNgoai",
+        "text": "Tổ chức nước ngoài có hoạt động kinh doanh, cung cấp dịch vụ qua nền tảng thương mại điện tử, nền tảng số khác (điểm a.1.3 khoản 3 Điều 16 Nghị định số 254/2026/NĐ-CP của Chính phủ).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "s3",
+        "type": "text",
+        "text": "3. Phương thức chuyển dữ liệu hóa đơn điện tử:",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "transfer0",
+        "type": "checkbox",
+        "fieldKey": "declarationTransfer.CDDu",
+        "text": "Chuyển đầy đủ nội dung từng hóa đơn.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "transfer1",
+        "type": "checkbox",
+        "fieldKey": "declarationTransfer.CDLTHDThu",
+        "text": "Chuyển bảng tổng hợp doanh thu theo Bảng tổng hợp doanh thu theo Mẫu số 01/TH-ĐT (điểm a khoản 6 Điều 4 Thông tư số 91/2026/TT-BTC của Bộ trưởng Bộ Tài chính).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "transfer2",
+        "type": "checkbox",
+        "fieldKey": "declarationTransfer.CBTHop",
+        "text": "Chuyển dữ liệu bảng tổng hợp dữ liệu hóa đơn điện tử theo Mẫu số 01/TH-HĐĐT (điểm b khoản 6 Điều 4 Thông tư số 91/2026/TT-BTC của Bộ trưởng Bộ Tài chính).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "transfer3",
+        "type": "checkbox",
+        "fieldKey": "declarationTransfer.CTTCTGDich",
+        "text": "Chuyển cơ sở dữ liệu thông tin chi tiết giao dịch phát sinh theo Bảng thông tin chi tiết giao dịch theo Mẫu số 01/TTGD (điểm c khoản 6 Điều 4 Thông tư số 91/2026/TT-BTC của Bộ trưởng Bộ Tài chính).",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "s4",
+        "type": "text",
+        "text": "4. Loại hóa đơn sử dụng:",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "typeCheck0",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDGTGT",
+        "text": "Hóa đơn GTGT.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck1",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDGTGTTHBLai",
+        "text": "Hóa đơn GTGT tích hợp biên lai thu thuế, phí, lệ phí.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck2",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDBHang",
+        "text": "Hóa đơn bán hàng.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck3",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDBHTHBLai",
+        "text": "Hóa đơn bán hàng tích hợp biên lai thu thuế, phí, lệ phí.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck4",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDTMai",
+        "text": "Hóa đơn thương mại.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck5",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDNCCNNgoai",
+        "text": "Hóa đơn nhà cung cấp ở nước ngoài không có cơ sở thường trú tại Việt Nam.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck6",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDBTSCong",
+        "text": "Hóa đơn bán tài sản công.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck7",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDBHDTQGia",
+        "text": "Hóa đơn bán hàng dự trữ quốc gia.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck8",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.HDKhac",
+        "text": "Các loại hóa đơn khác.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "typeCheck9",
+        "type": "checkbox",
+        "fieldKey": "declarationTypes.CTu",
+        "text": "Các chứng từ được in, phát hành, sử dụng và quản lý như hóa đơn.",
+        "checkedValue": "1",
+        "style": {}
+      },
+      {
+        "id": "identityNote",
+        "type": "text",
+        "text": "¹ Người đại diện là người Việt Nam: sử dụng số định danh cá nhân theo quy định về căn cước.",
+        "style": {
+          "fontSizePt": 8,
+          "fontStyle": "italic"
+        }
+      },
+      {
+        "id": "pageBreak2",
+        "type": "pageBreak",
+        "style": {}
+      },
+      {
+        "id": "s5",
+        "type": "text",
+        "text": "5. Danh sách chứng thư số sử dụng:",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "certTable",
+        "type": "table",
+        "dataSource": "declarationCerts",
+        "repeatHeader": true,
+        "rowSplitPolicy": "splitIfOversized",
+        "minDisplayRows": 1,
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "certTableC1",
+            "label": "STT",
+            "fieldKey": "declarationCerts.STT",
+            "widthPercent": 6,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "certTableC2",
+            "label": "Tên tổ chức chứng thực/cấp/công nhận chữ ký số, chữ ký điện tử",
+            "fieldKey": "declarationCerts.TTChuc",
+            "widthPercent": 28,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "certTableC3",
+            "label": "Số sê-ri chứng thư",
+            "fieldKey": "declarationCerts.Seri",
+            "widthPercent": 17,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "certTableC4",
+            "label": "Từ ngày",
+            "fieldKey": "declarationCerts.TNgay",
+            "widthPercent": 15,
+            "formatter": "dateTime",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời hạn sử dụng chứng thư số"
+          },
+          {
+            "id": "certTableC5",
+            "label": "Đến ngày",
+            "fieldKey": "declarationCerts.DNgay",
+            "widthPercent": 15,
+            "formatter": "dateTime",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời hạn sử dụng chứng thư số"
+          },
+          {
+            "id": "certTableC6",
+            "label": "Hình thức đăng ký",
+            "fieldKey": "declarationCerts.MethodLabel",
+            "widthPercent": 19,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s6",
+        "type": "text",
+        "text": "6. Đăng ký ủy nhiệm lập hóa đơn",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "delegationPlaceholder",
+        "type": "emptyTable",
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontSizePt": 12,
+          "fontWeight": 700,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "delegC1",
+            "label": "STT",
+            "numberLabel": "(1)",
+            "widthPercent": 6
+          },
+          {
+            "id": "delegC2",
+            "label": "Tên loại hóa đơn ủy nhiệm",
+            "numberLabel": "(2)",
+            "widthPercent": 16
+          },
+          {
+            "id": "delegC3",
+            "label": "Ký hiệu mẫu hóa đơn",
+            "numberLabel": "(3)",
+            "widthPercent": 10
+          },
+          {
+            "id": "delegC4",
+            "label": "Ký hiệu hóa đơn ủy nhiệm",
+            "numberLabel": "(4)",
+            "widthPercent": 10
+          },
+          {
+            "id": "delegC5",
+            "label": "Bên ủy nhiệm/Bên nhận ủy nhiệm",
+            "numberLabel": "(5)",
+            "widthPercent": 14
+          },
+          {
+            "id": "delegC6",
+            "label": "Mã số thuế/Số định danh cá nhân",
+            "numberLabel": "(6)",
+            "widthPercent": 12
+          },
+          {
+            "id": "delegC7",
+            "label": "Mục đích ủy nhiệm",
+            "numberLabel": "(8)",
+            "widthPercent": 9
+          },
+          {
+            "id": "delegC8",
+            "label": "Thời hạn ủy nhiệm",
+            "numberLabel": "(9)",
+            "widthPercent": 10
+          },
+          {
+            "id": "delegC9",
+            "label": "Phương thức thanh toán hóa đơn ủy nhiệm",
+            "numberLabel": "(10)",
+            "widthPercent": 13
+          }
+        ]
+      },
+      {
+        "id": "s7",
+        "type": "text",
+        "text": "7. Tổ chức cung cấp dịch vụ",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "table7",
+        "type": "table",
+        "dataSource": "declarationProviders",
+        "repeatHeader": true,
+        "rowSplitPolicy": "splitIfOversized",
+        "minDisplayRows": 1,
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "table7C1",
+            "label": "STT",
+            "fieldKey": "declarationProviders.STT",
+            "widthPercent": 6,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "table7C2",
+            "label": "Tên tổ chức/đơn vị",
+            "fieldKey": "declarationProviders.TTCGP",
+            "widthPercent": 29,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "table7C3",
+            "label": "Mã số thuế",
+            "fieldKey": "declarationProviders.MSTTCGP",
+            "widthPercent": 16,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "table7C4",
+            "label": "Từ ngày",
+            "fieldKey": "declarationProviders.TNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian"
+          },
+          {
+            "id": "table7C5",
+            "label": "Đến ngày",
+            "fieldKey": "declarationProviders.DNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian"
+          },
+          {
+            "id": "table7C6",
+            "label": "Ghi chú",
+            "fieldKey": "declarationProviders.GChu",
+            "widthPercent": 19,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s8",
+        "type": "text",
+        "text": "8. Thông tin đơn vị truyền nhận",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "table8",
+        "type": "table",
+        "dataSource": "declarationTransmit",
+        "repeatHeader": true,
+        "rowSplitPolicy": "splitIfOversized",
+        "minDisplayRows": 1,
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "table8C1",
+            "label": "STT",
+            "fieldKey": "declarationTransmit.STT",
+            "widthPercent": 6,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "table8C2",
+            "label": "Tên tổ chức/đơn vị",
+            "fieldKey": "declarationTransmit.TTCTN",
+            "widthPercent": 29,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "table8C3",
+            "label": "Mã số thuế",
+            "fieldKey": "declarationTransmit.MSTTCTN",
+            "widthPercent": 16,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "table8C4",
+            "label": "Từ ngày",
+            "fieldKey": "declarationTransmit.TNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian"
+          },
+          {
+            "id": "table8C5",
+            "label": "Đến ngày",
+            "fieldKey": "declarationTransmit.DNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian"
+          },
+          {
+            "id": "table8C6",
+            "label": "Ghi chú",
+            "fieldKey": "declarationTransmit.GChu",
+            "widthPercent": 19,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s9",
+        "type": "text",
+        "text": "9. Thông tin đơn vị hạch toán phụ thuộc cần cấp quyền tra cứu hóa đơn",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "table9",
+        "type": "table",
+        "dataSource": "declarationDependent",
+        "repeatHeader": true,
+        "rowSplitPolicy": "splitIfOversized",
+        "minDisplayRows": 1,
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "table9C1",
+            "label": "STT",
+            "fieldKey": "declarationDependent.STT",
+            "widthPercent": 6,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "table9C2",
+            "label": "Tên tổ chức/đơn vị",
+            "fieldKey": "declarationDependent.TDVHTPT",
+            "widthPercent": 29,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "table9C3",
+            "label": "Mã số thuế",
+            "fieldKey": "declarationDependent.MSTDVHTPT",
+            "widthPercent": 16,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "table9C4",
+            "label": "Từ ngày",
+            "fieldKey": "declarationDependent.TNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian"
+          },
+          {
+            "id": "table9C5",
+            "label": "Đến ngày",
+            "fieldKey": "declarationDependent.DNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian"
+          },
+          {
+            "id": "table9C6",
+            "label": "Ghi chú",
+            "fieldKey": "declarationDependent.GChu",
+            "widthPercent": 19,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          }
+        ]
+      },
+      {
+        "id": "pageBreak3",
+        "type": "pageBreak",
+        "style": {}
+      },
+      {
+        "id": "s9a",
+        "type": "text",
+        "text": "9a. Thông tin đơn vị được ủy quyền tra cứu hóa đơn",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "authTable",
+        "type": "table",
+        "dataSource": "declarationAuthorized",
+        "repeatHeader": true,
+        "rowSplitPolicy": "splitIfOversized",
+        "minDisplayRows": 1,
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "authTableC1",
+            "label": "STT",
+            "fieldKey": "declarationAuthorized.STT",
+            "widthPercent": 5,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "authTableC2",
+            "label": "Tên đơn vị",
+            "fieldKey": "declarationAuthorized.TDVi",
+            "widthPercent": 15,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "authTableC3",
+            "label": "Mã số thuế",
+            "fieldKey": "declarationAuthorized.MST",
+            "widthPercent": 11,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "authTableC4",
+            "label": "Hóa đơn bán ra/mua vào",
+            "fieldKey": "declarationAuthorized.DirectionLabel",
+            "widthPercent": 10,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "authTableC5",
+            "label": "Từ ngày",
+            "fieldKey": "declarationAuthorized.TDLHDTNgay",
+            "widthPercent": 12,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời điểm lập hóa đơn"
+          },
+          {
+            "id": "authTableC6",
+            "label": "Đến ngày",
+            "fieldKey": "declarationAuthorized.TDLHDDNgay",
+            "widthPercent": 12,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời điểm lập hóa đơn"
+          },
+          {
+            "id": "authTableC7",
+            "label": "Từ ngày",
+            "fieldKey": "declarationAuthorized.TGUQTNgay",
+            "widthPercent": 12,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian được ủy quyền"
+          },
+          {
+            "id": "authTableC8",
+            "label": "Đến ngày",
+            "fieldKey": "declarationAuthorized.TGUQDNgay",
+            "widthPercent": 12,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian được ủy quyền"
+          },
+          {
+            "id": "authTableC9",
+            "label": "Ghi chú",
+            "fieldKey": "declarationAuthorized.GChu",
+            "widthPercent": 11,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s10",
+        "type": "text",
+        "text": "10. Đề nghị tạm ngừng sử dụng hóa đơn điện tử",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "suspendIntro",
+        "type": "text",
+        "text": "Trong quá trình sử dụng hóa đơn điện tử, chúng tôi xin phép tạm ngừng sử dụng hóa đơn điện tử cụ thể như sau:",
+        "style": {}
+      },
+      {
+        "id": "suspendTable",
+        "type": "table",
+        "dataSource": "declarationSuspend",
+        "repeatHeader": true,
+        "rowSplitPolicy": "splitIfOversized",
+        "minDisplayRows": 1,
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "suspendTableC1",
+            "label": "STT",
+            "fieldKey": "declarationSuspend.STT",
+            "widthPercent": 6,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "suspendTableC2",
+            "label": "Từ ngày",
+            "fieldKey": "declarationSuspend.TNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian tạm ngừng sử dụng hóa đơn điện tử"
+          },
+          {
+            "id": "suspendTableC3",
+            "label": "Đến ngày",
+            "fieldKey": "declarationSuspend.DNgay",
+            "widthPercent": 15,
+            "formatter": "date",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Thời gian tạm ngừng sử dụng hóa đơn điện tử"
+          },
+          {
+            "id": "suspendTableC4",
+            "label": "Tổ chức cung cấp dịch vụ",
+            "fieldKey": "declarationSuspend.ProviderDisplay",
+            "widthPercent": 27,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          },
+          {
+            "id": "suspendTableC5",
+            "label": "Số sê-ri chứng thư",
+            "fieldKey": "declarationSuspend.Seri",
+            "widthPercent": 17,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "suspendTableC6",
+            "label": "Ghi chú",
+            "fieldKey": "declarationSuspend.GChu",
+            "widthPercent": 20,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s11",
+        "type": "text",
+        "text": "11. Đăng ký tích hợp hóa đơn điện tử với chứng từ điện tử",
+        "style": {
+          "fontWeight": 700,
+          "fontSizePt": 11
+        }
+      },
+      {
+        "id": "integrationTable",
+        "type": "table",
+        "dataSource": "declarationIntegrated",
+        "repeatHeader": true,
+        "rowSplitPolicy": "splitIfOversized",
+        "minDisplayRows": 1,
+        "style": {},
+        "headerStyle": {
+          "textAlign": "center",
+          "fontWeight": 700,
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "cellStyle": {
+          "fontSizePt": 12,
+          "paddingMm": 2,
+          "borderWidthMm": 0.2,
+          "borderColor": "#000000"
+        },
+        "columns": [
+          {
+            "id": "integrationTableC1",
+            "label": "(1)",
+            "fieldKey": "declarationIntegrated.STT",
+            "widthPercent": 5,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "STT"
+          },
+          {
+            "id": "integrationTableC2",
+            "label": "(2)",
+            "fieldKey": "declarationIntegrated.TLHDon",
+            "widthPercent": 14,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            },
+            "headerGroup": "Tên loại hóa đơn tích hợp"
+          },
+          {
+            "id": "integrationTableC3",
+            "label": "(3)",
+            "fieldKey": "declarationIntegrated.KHMSHDon",
+            "widthPercent": 9,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Ký hiệu mẫu hóa đơn tích hợp"
+          },
+          {
+            "id": "integrationTableC4",
+            "label": "(4)",
+            "fieldKey": "declarationIntegrated.KHHDon",
+            "widthPercent": 10,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "center"
+            },
+            "headerGroup": "Ký hiệu hóa đơn tích hợp"
+          },
+          {
+            "id": "integrationTableC5",
+            "label": "(5)",
+            "fieldKey": "declarationIntegrated.OrganizationDisplay",
+            "widthPercent": 24,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            },
+            "headerGroup": "Tên tổ chức được hoặc nhận tích hợp hóa đơn"
+          },
+          {
+            "id": "integrationTableC6",
+            "label": "(6)",
+            "fieldKey": "declarationIntegrated.MDich",
+            "widthPercent": 12,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            },
+            "headerGroup": "Mục đích tích hợp"
+          },
+          {
+            "id": "integrationTableC7",
+            "label": "(7)",
+            "fieldKey": "declarationIntegrated.PeriodDisplay",
+            "widthPercent": 16,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            },
+            "headerGroup": "Thời hạn tích hợp"
+          },
+          {
+            "id": "integrationTableC8",
+            "label": "(8)",
+            "fieldKey": "declarationIntegrated.GChu",
+            "widthPercent": 10,
+            "formatter": "plainText",
+            "style": {
+              "textAlign": "left"
+            },
+            "headerGroup": "Ghi chú"
+          }
+        ]
+      },
+      {
+        "id": "commitment",
+        "type": "text",
+        "text": "Chúng tôi cam kết hoàn toàn chịu trách nhiệm trước pháp luật về tính chính xác, trung thực của nội dung nêu trên và thực hiện theo đúng quy định của pháp luật./.",
+        "style": {}
+      },
+      {
+        "id": "footer",
+        "type": "columns",
+        "gapMm": 2,
+        "style": {},
+        "children": [
+          {
+            "id": "footerLeft",
+            "type": "spacer",
+            "heightMm": 1,
+            "style": {}
+          },
+          {
+            "id": "signatureArea",
+            "type": "stack",
+            "gapMm": 1.4,
+            "style": {},
+            "children": [
+              {
+                "id": "dateLine",
+                "type": "field",
+                "fieldKey": "declaration.DateLine",
+                "formatter": "plainText",
+                "style": {
+                  "textAlign": "center"
+                }
+              },
+              {
+                "id": "signTitle",
+                "type": "text",
+                "text": "NGƯỜI NỘP THUẾ hoặc\nĐẠI DIỆN HỢP PHÁP CỦA NGƯỜI NỘP THUẾ",
+                "style": {
+                  "fontWeight": 700,
+                  "textAlign": "center"
+                }
+              },
+              {
+                "id": "signCaption",
+                "type": "text",
+                "text": "(Chữ ký số, chữ ký điện tử của người nộp thuế)",
+                "style": {
+                  "fontStyle": "italic",
+                  "textAlign": "center"
+                }
+              },
+              {
+                "id": "nntSignature",
+                "type": "signatureSummary",
+                "signatureRole": "NNT",
+                "style": {
+                  "textAlign": "center"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

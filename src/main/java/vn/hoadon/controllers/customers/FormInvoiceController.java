@@ -4,6 +4,7 @@ import vn.hoadon.invoice.template.service.InvoiceDocumentBridge;
 import vn.hoadon.invoice.template.service.InvoiceTemplateBindingService;
 import vn.hoadon.invoice.template.service.TemplateAccess;
 import vn.hoadon.invoice.template.service.TemplateException;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -77,7 +78,7 @@ public class FormInvoiceController extends BaseController {
         }
         Pageable pageable = PageRequest.of(Math.max(0, page - 1), size, Sort.by(Sort.Direction.DESC, "updatedAt"));
 
-        Page<FormInvoiceEntity> p = service.pageByCompanySystemWithFilters(companyId, 0, q, category, type, status, pageable);
+        Page<FormInvoiceEntity> p = service.pageByCompanySystemWithFilters(companyId, 0, q, category, type, status, TemplateDocumentType.INVOICE, pageable);
 
         List<FormInvoiceEntity> items = p.getContent();
 
@@ -115,7 +116,7 @@ public class FormInvoiceController extends BaseController {
     ) {
         permission("form-invoice-list|form-invoice-save");
         Pageable pageable = PageRequest.of(Math.max(0, page - 1), Math.clamp(size, 1, 100), Sort.by(Sort.Direction.DESC, "updatedAt", "id"));
-        Page<FormInvoiceEntity> result = service.pageByCompanySystemWithFilters(null, 1, q, category, type, 1, pageable);
+        Page<FormInvoiceEntity> result = service.pageByCompanySystemWithFilters(null, 1, q, category, type, 1, TemplateDocumentType.INVOICE, pageable);
         List<Map<String, Object>> items = result.getContent().stream().map(form -> {
             Map<String, Object> item = new HashMap<>();
             item.put("id", form.getId());
@@ -138,6 +139,7 @@ public class FormInvoiceController extends BaseController {
         Optional<FormInvoiceEntity> opt = service.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         FormInvoiceEntity e = opt.get();
+        if (!Objects.equals(e.getDocumentType(), TemplateDocumentType.INVOICE)) return ResponseEntity.notFound().build();
         if (Objects.equals(e.getSystem(), 0)
                 && (!Objects.equals(e.getCompanyId(), user.getCompanyId()) || !Set.of(0, 1).contains(e.getStatus()))) {
             return ResponseEntity.status(403).build();
@@ -168,7 +170,8 @@ public class FormInvoiceController extends BaseController {
         Optional<FormInvoiceEntity> opt = service.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         FormInvoiceEntity e = opt.get();
-        if (!Objects.equals(e.getCompanyId(), user.getCompanyId()) || !Objects.equals(e.getSystem(), 0)) return ResponseEntity.status(403).build();
+        if (!Objects.equals(e.getCompanyId(), user.getCompanyId()) || !Objects.equals(e.getSystem(), 0)
+                || !Objects.equals(e.getDocumentType(), TemplateDocumentType.INVOICE)) return ResponseEntity.status(403).build();
         return ResponseEntity.ok(e);
     }
 
@@ -180,7 +183,8 @@ public class FormInvoiceController extends BaseController {
         Optional<FormInvoiceEntity> opt = service.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         FormInvoiceEntity form = opt.get();
-        if (!Objects.equals(form.getCompanyId(), user.getCompanyId()) || !Objects.equals(form.getSystem(), 0)) return ResponseEntity.status(403).build();
+        if (!Objects.equals(form.getCompanyId(), user.getCompanyId()) || !Objects.equals(form.getSystem(), 0)
+                || !Objects.equals(form.getDocumentType(), TemplateDocumentType.INVOICE)) return ResponseEntity.status(403).build();
         var access = new TemplateAccess(user.getCompanyId(), user.getId(), false);
         return documentBridge.sampleHtml(id, false, access);
     }
@@ -197,6 +201,9 @@ public class FormInvoiceController extends BaseController {
 
         String name = Optional.ofNullable(body.get("name")).map(Object::toString).orElse(null);
         String serialFull = Optional.ofNullable(body.get("serial")).map(Object::toString).orElse(null);
+        if (body.get("documentType") != null && Integer.valueOf(body.get("documentType").toString()) != TemplateDocumentType.INVOICE) {
+            return ResponseEntity.status(403).body(Map.of("message", "Không được sử dụng mẫu thông báo sai sót trong nghiệp vụ hóa đơn"));
+        }
         Integer category = Optional.ofNullable(body.get("category")).map(v -> Integer.valueOf(v.toString())).orElse(null);
         Integer type = Optional.ofNullable(body.get("type")).map(v -> Integer.valueOf(v.toString())).orElse(null);
         Integer status = Optional.ofNullable(body.get("status")).map(v -> Integer.valueOf(v.toString())).orElse(0);
@@ -223,6 +230,9 @@ public class FormInvoiceController extends BaseController {
             if (!Objects.equals(tpl.getSystem(), 1)) {
                 return ResponseEntity.status(403).body(Map.of("message", "Chỉ được sao chép từ mẫu hệ thống"));
             }
+            if (!Objects.equals(tpl.getDocumentType(), TemplateDocumentType.INVOICE)) {
+                return ResponseEntity.status(403).body(Map.of("message", "Mẫu nguồn không thuộc nghiệp vụ hóa đơn"));
+            }
             if (!Objects.equals(tpl.getCategory(), category) || !Objects.equals(tpl.getType(), type) || !Objects.equals(tpl.getStatus(), 1)) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Mẫu nguồn không phù hợp cấu hình hoặc đã ngừng sử dụng"));
             }
@@ -246,6 +256,7 @@ public class FormInvoiceController extends BaseController {
         boolean activateAfterCreate = Integer.valueOf(1).equals(status);
         e.setStatus(0);
         e.setSystem(0);
+        e.setDocumentType(TemplateDocumentType.INVOICE);
         e.setHaveCode(haveCode);
         e.setStockIssueType(stockIssueType);
         e.setCreatedAt(LocalDateTime.now());
@@ -285,6 +296,7 @@ public class FormInvoiceController extends BaseController {
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         FormInvoiceEntity ex = opt.get();
         if (!Objects.equals(ex.getCompanyId(), user.getCompanyId()) || !Objects.equals(ex.getSystem(), 0)) return ResponseEntity.status(403).build();
+        if (!Objects.equals(ex.getDocumentType(), TemplateDocumentType.INVOICE)) return ResponseEntity.status(403).build();
 
         FormInvoiceEntity patch = new FormInvoiceEntity();
         patch.setName(Optional.ofNullable(body.get("name")).map(Object::toString).orElse(null));
@@ -373,6 +385,7 @@ public class FormInvoiceController extends BaseController {
             String combinedSerial = (it.getFormCode() != null ? it.getFormCode() : "") + (it.getSerial() != null ? it.getSerial() : "");
             d.setSerial(combinedSerial);
             d.setCategory(it.getCategory());
+            d.setDocumentType(it.getDocumentType());
             d.setStockIssueType(it.getStockIssueType());
             d.setCategoryLabel(categoryLabel(it.getCategory()));
             d.setType(it.getType());
@@ -423,7 +436,8 @@ public class FormInvoiceController extends BaseController {
         Optional<FormInvoiceEntity> opt = service.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         FormInvoiceEntity e = opt.get();
-        if (!Objects.equals(e.getCompanyId(), user.getCompanyId()) || !Objects.equals(e.getSystem(), 0)) return ResponseEntity.status(403).build();
+        if (!Objects.equals(e.getCompanyId(), user.getCompanyId()) || !Objects.equals(e.getSystem(), 0)
+                || !Objects.equals(e.getDocumentType(), TemplateDocumentType.INVOICE)) return ResponseEntity.status(403).build();
 
         var access = new TemplateAccess(user.getCompanyId(), user.getId(), false);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_XML)

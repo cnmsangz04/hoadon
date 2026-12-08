@@ -2,10 +2,12 @@ package vn.hoadon.util;
 
 import vn.hoadon.entity.RegisterInvoiceEntity;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
-import java.util.*;
 
-// Xử lý JSON
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -25,7 +27,6 @@ public final class RegisterInvoiceXmlBuilder {
      * dùng overload truyền rõ các tham số liên hệ. Hàm này sẽ render trống các trường liên hệ.
      */
     public static String buildUnsigned(RegisterInvoiceEntity e) {
-        // Chuyển sang overload với thông tin liên hệ null.
         return buildUnsigned(e, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
@@ -147,7 +148,6 @@ public final class RegisterInvoiceXmlBuilder {
         String ddanh = firstNonBlank(createPlaceName, e.getCreatePlace());
         String nlap = e.getDeclarationDate() != null ? e.getDeclarationDate().toString() : java.time.LocalDate.now().toString();
 
-        // Chuyển các trường dạng danh sách từ entity
         Set<String> invoiceForms = toSet(e.getInvoiceForms());
         Set<String> sendMethodCodes = toSet(e.getSendMethods());
         Set<String> transferMethods = toSet(e.getTransferMethods());
@@ -214,20 +214,16 @@ public final class RegisterInvoiceXmlBuilder {
           .append(tag("CTu", flag(invoiceTypes, "CTu")))
           .append("</LHDSDung>");
         sb.append("<DSCTSSDung>");
-        if (certs.isEmpty()) {
-            // no entries
-        } else {
-            int stt = 1;
-            for (CertificateRow c : certs) {
-                sb.append("<CTS>")
-                  .append(tag("STT", String.valueOf(stt++)))
-                  .append(tag("TTChuc", nullToEmpty(c.orgName)))
-                  .append(tag("Seri", nullToEmpty(c.serialNo)))
-                  .append(tag("TNgay", xmlDateTime(c.signFromDate)))
-                  .append(tag("DNgay", xmlDateTime(c.signToDate)))
-                  .append(tag("HThuc", nullToEmpty(c.sigRegMethod)))
-                  .append("</CTS>");
-            }
+        int stt = 1;
+        for (CertificateRow c : certs) {
+            sb.append("<CTS>")
+              .append(tag("STT", String.valueOf(stt++)))
+              .append(tag("TTChuc", nullToEmpty(c.orgName)))
+              .append(tag("Seri", nullToEmpty(c.serialNo)))
+              .append(tag("TNgay", xmlDateTime(c.signFromDate)))
+              .append(tag("DNgay", xmlDateTime(c.signToDate)))
+              .append(tag("HThuc", nullToEmpty(c.sigRegMethod)))
+              .append("</CTS>");
         }
         sb.append("</DSCTSSDung>");
 
@@ -360,9 +356,7 @@ public final class RegisterInvoiceXmlBuilder {
             try {
                 JsonNode node = MAPPER.readTree(item);
                 if (node != null && node.isObject()) rows.add(node);
-            } catch (JsonProcessingException ignored) {
-                // Ignore malformed optional rows; the form validation handles new input.
-            }
+            } catch (JsonProcessingException ignored) { }
         }
         return rows;
     }
@@ -435,9 +429,7 @@ public final class RegisterInvoiceXmlBuilder {
                             out.add(value.asText());
                         }
                     });
-                } catch (JsonProcessingException ignored) {
-                    // Keep the original value for backward compatibility.
-                }
+                } catch (JsonProcessingException ignored) { }
             }
         }
         return out;
@@ -502,7 +494,6 @@ public final class RegisterInvoiceXmlBuilder {
             try {
                 CertificateRow cert = new CertificateRow();
                 
-                // Thử parse dạng JSON trước
                 try {
                     JsonNode node = MAPPER.readTree(item);
                     cert.orgName = getJsonString(node, "orgName", "org_name", "organizationName");
@@ -511,11 +502,9 @@ public final class RegisterInvoiceXmlBuilder {
                     cert.signToDate = getJsonString(node, "signToDate", "sign_to_date", "to");
                     cert.sigRegMethod = getJsonString(node, "sigRegMethod", "sig_reg_method", "method");
                 } catch (JsonProcessingException e) {
-                    // Xử lý dữ liệu sai định dạng như "{orgName=VNPT, serialNo=123, ...}"
                     cert = parseKeyValueFormat(item);
                 }
-                
-                // Kiểm tra đã có đủ dữ liệu tối thiểu
+
                 if (cert.orgName != null && !cert.orgName.trim().isEmpty() && 
                     cert.serialNo != null && !cert.serialNo.trim().isEmpty()) {
                     result.add(cert);
@@ -542,10 +531,7 @@ public final class RegisterInvoiceXmlBuilder {
     private static CertificateRow parseKeyValueFormat(String input) {
         CertificateRow cert = new CertificateRow();
         
-        // Bỏ cặp ngoặc nhọn ngoài cùng nếu có
         String cleanInput = input.trim().replaceAll("^\\{|\\}$", "");
-        
-        // Tách theo dấu phẩy nhưng vẫn xử lý cấu trúc lồng nhau
         String[] pairs = cleanInput.split(",\\s*(?![^{}]*})");
         
         for (String pair : pairs) {
@@ -587,19 +573,4 @@ public final class RegisterInvoiceXmlBuilder {
         return cert;
     }
 
-    // Legacy helpers retained in case other callers use them
-    private static JsonNode parseLenient(String json) throws JsonProcessingException {
-        if (json == null) return null;
-        try {
-            return MAPPER.readTree(json);
-        } catch (JsonProcessingException ex) {
-            if (json.startsWith("\"") && json.endsWith("\"")) {
-                String unq = json.substring(1, json.length()-1)
-                        .replace("\\\"", "\"")
-                        .replace("\\n", "\n");
-                return MAPPER.readTree(unq);
-            }
-            throw ex;
-        }
-    }
 }

@@ -6,11 +6,14 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import vn.hoadon.ai.ocr.config.OcrProperties;
 import vn.hoadon.ai.ocr.model.OcrDocument;
 import vn.hoadon.ai.ocr.model.OcrPage;
 import vn.hoadon.ai.ocr.model.OcrText;
+import vn.hoadon.ai.model.AiFeature;
+import vn.hoadon.ai.service.AiFeatureSettingsService;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -31,13 +34,21 @@ public class LocalOcrService {
     private final OcrEngine engine;
     private final ImagePreprocessor preprocessor;
     private final Semaphore slots;
+    private final AiFeatureSettingsService settingsService;
 
-    public LocalOcrService(OcrProperties properties, OcrEngine engine, ImagePreprocessor preprocessor) {
+    @Autowired
+    public LocalOcrService(OcrProperties properties, OcrEngine engine, ImagePreprocessor preprocessor,
+                           AiFeatureSettingsService settingsService) {
         this.properties = properties;
         this.engine = engine;
         this.preprocessor = preprocessor;
+        this.settingsService = settingsService;
         this.slots = new Semaphore(Math.max(1, properties.getMaxConcurrentTasks()), true);
         ImageIO.setUseCache(false);
+    }
+
+    public LocalOcrService(OcrProperties properties, OcrEngine engine, ImagePreprocessor preprocessor) {
+        this(properties, engine, preprocessor, null);
     }
 
     public OcrDocument extract(byte[] source, String filename) {
@@ -68,7 +79,9 @@ public class LocalOcrService {
     }
 
     public boolean isEnabled() {
-        return properties.isEnabled();
+        return settingsService == null
+                ? properties.isEnabled()
+                : settingsService.isFeatureEnabled(AiFeature.DOCUMENT_RECOGNITION);
     }
 
     public boolean isEngineAvailable() {
@@ -110,7 +123,7 @@ public class LocalOcrService {
                     pages.add(new OcrPage(pageNumber, limit(direct), 1d, "PDF_TEXT"));
                     continue;
                 }
-                if (pageNumber > maxOcrPages || !properties.isEnabled() || !engine.isAvailable()) {
+                if (pageNumber > maxOcrPages || !isEnabled() || !engine.isAvailable()) {
                     pages.add(new OcrPage(pageNumber, direct, 0d, "OCR_REQUIRED"));
                     complete = false;
                     continue;
@@ -202,7 +215,7 @@ public class LocalOcrService {
     }
 
     private void requireOcrAvailable() {
-        if (!properties.isEnabled()) throw new IllegalStateException("Chức năng nhận diện chứng từ đang tắt");
+        if (!isEnabled()) throw new IllegalStateException("Chức năng nhận diện chứng từ đang tắt");
         if (!engine.isAvailable()) throw new IllegalStateException("Tesseract chưa sẵn sàng trên máy chủ");
     }
 

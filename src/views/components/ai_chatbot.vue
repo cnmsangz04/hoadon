@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-chatbot">
+  <div v-if="available" class="ai-chatbot">
     <b-button ref="toggle" class="chat-toggle" variant="primary" pill @click="toggle">
       <i class="fas fa-robot mr-1"></i>{{ open ? 'Đóng trợ lý' : 'Trợ lý AI' }}
     </b-button>
@@ -90,6 +90,7 @@ export default {
   data () {
     return {
       open: false,
+      available: false,
       loading: false,
       sending: false,
       error: '',
@@ -115,7 +116,18 @@ export default {
   watch: {
     question () { this.$nextTick(this.resizeQuestionInput) }
   },
+  mounted () {
+    this.loadStatus()
+  },
   methods: {
+    async loadStatus () {
+      try {
+        const { data } = await axios.get('/ai/status', { meta: { suppressGlobalErrorToast: true } })
+        this.available = data?.enabled === true && data?.configured === true && data?.features?.chatbot === true
+      } catch (e) {
+        this.available = false
+      }
+    },
     async toggle () {
       this.open = !this.open
       if (this.open) {

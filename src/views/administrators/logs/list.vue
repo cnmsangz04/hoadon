@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 system-logs">
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div>
         <h4 class="mb-1 font-weight-bold">Log hệ thống</h4>
       </div>

@@ -88,13 +88,17 @@ public class InvoiceTemplateBindingService {
         var version = versions.findById(versionId).orElseThrow(TemplateException::missing);
         var template = templates.findById(version.getTemplateId()).orElseThrow(TemplateException::missing);
         access.requireRead(template);
+        if (!Objects.equals(template.getDocumentType(), form.getDocumentType())) {
+            throw TemplateException.invalid("TEMPLATE_BINDING_INVALID", "Loại chứng từ của form và template không khớp");
+        }
         if (access.systemManager() && (!Objects.equals(form.getSystem(), 1) || !"SYSTEM".equals(template.getScope()))) throw TemplateException.missing();
         if (!access.systemManager() && (!Objects.equals(form.getSystem(), 0)
                 || !"COMPANY".equals(template.getScope())
                 || !Objects.equals(template.getCompanyId(), access.companyId()))) {
             throw TemplateException.invalid("TEMPLATE_COPY_REQUIRED", "Mẫu hệ thống phải được sao chép thành mẫu riêng của công ty trước khi sử dụng");
         }
-        if (!Objects.equals(template.getCategory(), form.getCategory())) {
+        if (Objects.equals(form.getDocumentType(), TemplateDocumentType.INVOICE)
+                && !Objects.equals(template.getCategory(), form.getCategory())) {
             throw TemplateException.invalid("TEMPLATE_INCOMPATIBLE", "Mẫu không phù hợp loại hóa đơn");
         }
         if (form.getTemplateId() != null && !Objects.equals(form.getTemplateId(), template.getId())) {
@@ -164,6 +168,7 @@ public class InvoiceTemplateBindingService {
     }
 
     private static void requireTaxMode(InvoiceTemplateVersionEntity version, FormInvoiceEntity form) {
+        if (Objects.equals(form.getDocumentType(), TemplateDocumentType.ERROR_NOTICE)) return;
         String expected = Objects.equals(form.getType(), 2) ? "MULTI_RATE" : "SINGLE_RATE";
         try {
             boolean compatible = false;

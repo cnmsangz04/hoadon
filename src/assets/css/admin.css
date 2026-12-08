@@ -713,6 +713,29 @@ body .invoice-preview-frame {
   width: 100%;
 }
 
+body .declaration-preview-modal .modal-dialog {
+  width: calc(100vw - 32px);
+  max-width: 1280px;
+  margin: 0.5rem auto;
+}
+
+body .declaration-preview-modal .modal-content {
+  max-height: calc(100vh - 16px);
+}
+
+body .declaration-preview-modal .modal-body {
+  overflow: hidden;
+}
+
+body .declaration-preview-body {
+  background: #f8fafc;
+  padding: 12px;
+}
+
+body .declaration-preview-body .declaration-preview-frame {
+  min-height: 0;
+}
+
 body .modal-footer-spread {
   align-items: center;
   display: flex;
@@ -1153,3 +1176,87 @@ body .company-modal-footer {
 
 /* Pill danh mục dùng trong danh sách quyền */
 .category-pill { /* giữ cùng style với .badge-light dạng pill */ }
+
+.container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 {
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 h4 {
+  min-width: 0;
+  margin-bottom: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 > :last-child {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 > :last-child .mr-2 {
+  margin-right: 0 !important;
+}
+
+@media (max-width: 1200px) {
+  .container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 {
+    align-items: flex-start;
+  }
+
+  .container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 > :first-child,
+  .container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 > :last-child {
+    flex-basis: 100%;
+  }
+
+  .container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 > :last-child {
+    justify-content: flex-start;
+  }
+}
+
+.stock-issue-header {
+  flex-wrap: nowrap !important;
+}
+
+.stock-issue-page-title {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stock-issue-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap !important;
+  white-space: nowrap;
+}
+
+@media (max-width: 991.98px) {
+  .stock-issue-header {
+    flex-wrap: wrap !important;
+  }
+
+  .stock-issue-page-title,
+  .stock-issue-actions {
+    flex-basis: 100% !important;
+  }
+
+  .stock-issue-actions {
+    justify-content: flex-start !important;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+}

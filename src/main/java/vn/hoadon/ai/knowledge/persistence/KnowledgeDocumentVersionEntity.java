@@ -16,7 +16,7 @@ public class KnowledgeDocumentVersionEntity {
     private Long documentId;
     @Column(name = "version_number", nullable = false)
     private Integer versionNumber;
-    @Column(name = "original_filename", nullable = false, length = 255)
+    @Column(name = "original_filename", nullable = false, length = 255, columnDefinition = "NVARCHAR(255)")
     private String originalFilename;
     @Column(name = "mime_type", length = 150)
     private String mimeType;
@@ -27,10 +27,10 @@ public class KnowledgeDocumentVersionEntity {
     @Lob
     @Column(name = "source_blob", nullable = false)
     private byte[] sourceBlob;
-    @Column(name = "source_path", length = 500)
+    @Column(name = "source_path", length = 500, columnDefinition = "NVARCHAR(500)")
     private String sourcePath;
     @Lob
-    @Column(name = "extracted_content")
+    @Column(name = "extracted_content", columnDefinition = "NVARCHAR(MAX)")
     private String extractedContent;
     @Column(nullable = false, length = 24)
     @Enumerated(EnumType.STRING)
@@ -41,7 +41,7 @@ public class KnowledgeDocumentVersionEntity {
     private LocalDateTime effectiveTo;
     @Column(name = "prompt_injection_detected", nullable = false)
     private Boolean promptInjectionDetected = false;
-    @Column(name = "error_message", length = 1000)
+    @Column(name = "error_message", length = 1000, columnDefinition = "NVARCHAR(1000)")
     private String errorMessage;
     @Column(name = "page_count")
     private Integer pageCount;

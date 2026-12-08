@@ -19,9 +19,9 @@ public class KnowledgeCategoryEntity {
     private Long id;
     @Column(nullable = false, unique = true, length = 80)
     private String code;
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, length = 255, columnDefinition = "NVARCHAR(255)")
     private String name;
-    @Column(length = 1000)
+    @Column(length = 1000, columnDefinition = "NVARCHAR(1000)")
     private String description;
     @Column(nullable = false)
     private Boolean active = true;

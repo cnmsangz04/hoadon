@@ -2,7 +2,7 @@
   <div class="container-fluid py-3 email-template-form">
 
     <!-- Title + actions -->
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <h4 class="mb-0 font-weight-bold">
         {{ isEdit ? 'Cập nhật mẫu email' : 'Tạo mẫu email mới' }}
       </h4>

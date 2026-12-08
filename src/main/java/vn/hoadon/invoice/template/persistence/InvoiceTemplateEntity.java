@@ -25,8 +25,11 @@ public class InvoiceTemplateEntity {
     @Column(name = "name", nullable = false, columnDefinition = "NVARCHAR(255)")
     private String name;
 
-    @Column(name = "category", nullable = false)
+    @Column(name = "category")
     private Integer category;
+
+    @Column(name = "document_type", nullable = false)
+    private Integer documentType = 0;
 
     @Column(name = "state", nullable = false, length = 16)
     private String state;
@@ -60,6 +63,8 @@ public class InvoiceTemplateEntity {
     public void setName(String name) { this.name = name; }
     public Integer getCategory() { return category; }
     public void setCategory(Integer category) { this.category = category; }
+    public Integer getDocumentType() { return documentType; }
+    public void setDocumentType(Integer documentType) { this.documentType = documentType; }
     public String getState() { return state; }
     public void setState(String state) { this.state = state; }
     public Long getSourceVersionId() { return sourceVersionId; }

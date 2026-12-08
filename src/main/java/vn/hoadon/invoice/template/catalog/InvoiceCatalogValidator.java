@@ -1,6 +1,7 @@
 package vn.hoadon.invoice.template.catalog;
 
 import vn.hoadon.invoice.template.service.TemplateException;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 
 import java.util.*;
 
@@ -16,9 +17,15 @@ public final class InvoiceCatalogValidator {
         for (var group : source.groups()) {
             if (!Set.of("ONE", "MANY").contains(group.cardinality()))
                 fail("Kiểu bảng dữ liệu không hợp lệ");
+            int documentType = group.documentTypeOrInvoice();
+            boolean errorNotice = documentType == TemplateDocumentType.ERROR_NOTICE;
+            boolean registerInvoice = documentType == TemplateDocumentType.REGISTER_INVOICE;
             String rootPattern = "MANY".equals(group.cardinality())
-                    ? "[A-Za-z_][A-Za-z0-9_.-]*(?:/[A-Za-z_][A-Za-z0-9_.-]*)*"
-                    : "/HDon(?:/[A-Za-z_][A-Za-z0-9_.-]*)*";
+                    ? ((errorNotice || registerInvoice) ? "(?:/(?:TBao|TKhai)(?:/[A-Za-z_][A-Za-z0-9_.-]*)*|[A-Za-z_][A-Za-z0-9_.-]*(?:/[A-Za-z_][A-Za-z0-9_.-]*)*)"
+                    : "[A-Za-z_][A-Za-z0-9_.-]*(?:/[A-Za-z_][A-Za-z0-9_.-]*)*")
+                    : (errorNotice ? "/TBao(?:/[A-Za-z_][A-Za-z0-9_.-]*)*"
+                    : registerInvoice ? "/TKhai(?:/[A-Za-z_][A-Za-z0-9_.-]*)*"
+                    : "/HDon(?:/[A-Za-z_][A-Za-z0-9_.-]*)*");
             if (group.rootPath() == null || !group.rootPath().matches(rootPattern))
                 fail("Đường dẫn XML của bảng dữ liệu không hợp lệ");
         }
@@ -34,7 +41,7 @@ public final class InvoiceCatalogValidator {
                 if (dataset.parent() == null
                         && (!"document".equals(dataset.code())
                                 || !"ONE".equals(dataset.cardinality())
-                                || !"/HDon".equals(dataset.rootPath())))
+                                || !TemplateDocumentType.root(documentTypeForDataset(source, dataset)).equals(dataset.rootPath())))
                     fail("Root phải là document tại /HDon");
             }
             if (!Set.of("ONE", "MANY").contains(dataset.cardinality()))
@@ -44,9 +51,9 @@ public final class InvoiceCatalogValidator {
                             .matches(
                                     legacyHierarchy
                                             ? dataset.parent() == null
-                                                    ? "/HDon"
+                                                    ? TemplateDocumentType.root(documentTypeForDataset(source, dataset))
                                                     : "[A-Za-z_][A-Za-z0-9_.-]*(?:/[A-Za-z_][A-Za-z0-9_.-]*)*"
-                                            : "/HDon(?:/[A-Za-z_][A-Za-z0-9_.-]*)*"))
+                                            : "(?:/HDon|/TBao|/TKhai)(?:/[A-Za-z_][A-Za-z0-9_.-]*)*"))
                 fail(legacyHierarchy
                         ? "Đường dẫn danh sách không hợp lệ"
                         : "Đường dẫn bảng dữ liệu phải là đường dẫn tuyệt đối bắt đầu bằng /HDon");
@@ -66,16 +73,31 @@ public final class InvoiceCatalogValidator {
                 if (!field.sourcePath()
                         .matches(XML_RELATIVE_PATH))
                     fail("Đường dẫn XML tương đối không hợp lệ");
-            } else fail("Nguồn dữ liệu không hợp lệ");
+            } else if (!"DERIVED".equals(field.sourceType())
+                    || !Set.of("noticeRows.InvoiceTypeLabel", "noticeRows.NotificationLabel", "notice.DateLine",
+                    "declaration.Identity", "declaration.DateLine", "declarationSend.CodedRoute",
+                    "declarationSend.UncodedRoute", "declarationCerts.MethodLabel",
+                    "declarationAuthorized.DirectionLabel", "declarationSuspend.ProviderDisplay",
+                    "declarationIntegrated.OrganizationDisplay", "declarationIntegrated.PeriodDisplay").contains(field.key())) {
+                fail("Nguồn dữ liệu không hợp lệ");
+            }
             if (!field.active() && field.requiredDisplay())
                 fail("Phần tử bắt buộc hiển thị phải được bật");
             if (field.applicableInvoiceTypes() == null
-                    || !field.applicableInvoiceTypes().matches("(?:1|2|6|6:1|6:2)(?:,(?:1|2|6|6:1|6:2))*"))
+                    || (!Set.of("TBSS", "DKSD").contains(field.applicableInvoiceTypes())
+                    && !field.applicableInvoiceTypes().matches("(?:1|2|6|6:1|6:2)(?:,(?:1|2|6|6:1|6:2))*")))
                 fail("Loại hóa đơn áp dụng không hợp lệ");
         }
     }
 
     private static void fail(String message) {
         throw TemplateException.invalid("INVALID_CATALOG", message);
+    }
+
+    private static int documentTypeForDataset(InvoiceCatalogSnapshot source, InvoiceCatalogSnapshot.Dataset dataset) {
+        if ("document".equals(dataset.code())) return source.documentType() == null ? TemplateDocumentType.INVOICE : source.documentType();
+        return source.groups().stream().filter(group -> group.code().equals(dataset.code()))
+                .findFirst().map(InvoiceCatalogSnapshot.Group::documentTypeOrInvoice)
+                .orElse(TemplateDocumentType.INVOICE);
     }
 }

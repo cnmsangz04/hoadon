@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 form-invoice-create">
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <h4 class="mb-0 font-weight-bold">Tạo mẫu hóa đơn</h4>
       <b-button size="sm" variant="outline-secondary" :disabled="isSaving" @click="$router.back()">
         <i class="fas fa-arrow-left mr-1"></i>
@@ -9,7 +9,7 @@
     </div>
 
     <b-card class="shadow-sm">
-      <b-card-header class="bg-light font-weight-bold">Thông tin mẫu hóa đơn</b-card-header>
+      <b-card-header class="bg-light font-weight-bold">Thông tin mẫu</b-card-header>
       <b-card-body>
         <b-alert v-if="error" show variant="danger" class="mb-4">{{ error }}</b-alert>
         <b-form @submit.prevent="onSubmit">
@@ -22,7 +22,11 @@
             />
           </b-form-group>
 
-          <b-row>
+          <b-form-group label="Mục đích mẫu" label-class="font-weight-bold">
+            <b-form-select v-model.number="form.documentType" :options="documentTypeOptions" :disabled="!!id" @change="onDocumentTypeChange" />
+          </b-form-group>
+
+          <b-row v-if="Number(form.documentType) === 0">
             <b-col cols="12" md="6">
               <b-form-group label="Loại hóa đơn" label-class="font-weight-bold">
                 <b-form-select
@@ -54,6 +58,18 @@
                   v-model.number="form.status"
                   :options="statusOptions"
                 />
+              </b-form-group>
+            </b-col>
+          </b-row>
+          <b-row v-else>
+            <b-col cols="12" md="6">
+              <b-form-group label="Mã mẫu" label-class="font-weight-bold">
+                <b-form-input v-model="form.formCode" required readonly />
+              </b-form-group>
+            </b-col>
+            <b-col cols="12" md="6">
+              <b-form-group label="Trạng thái" label-class="font-weight-bold">
+                <b-form-select v-model.number="form.status" :options="statusOptions" />
               </b-form-group>
             </b-col>
           </b-row>
@@ -91,7 +107,7 @@ export default {
   name: 'AdminFormInvoiceCreate',
   data: () => ({
     id: null,
-    form: { name: '', category: 1, type: 1, stockIssueType: null, status: 0, have_code: 1 },
+    form: { name: '', documentType: 0, category: 1, type: 1, stockIssueType: null, status: 0, have_code: 1, formCode: null },
     layoutJsonFile: null,
     isSaving: false,
     error: '',
@@ -99,6 +115,11 @@ export default {
       { value: 1, text: 'Hóa đơn giá trị gia tăng' },
       { value: 2, text: 'Hóa đơn bán hàng' },
       { value: 6, text: 'Phiếu xuất kho' }
+    ],
+    documentTypeOptions: [
+      { value: 0, text: 'Mẫu hóa đơn / phiếu xuất kho' },
+      { value: 1, text: 'Mẫu thông báo hóa đơn điện tử đã lập sai (04/SS-HĐĐT)' },
+      { value: 2, text: 'Mẫu tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử (01/ĐKTĐ-HĐĐT)' }
     ],
     typeOptions: [
       { value: -1, text: 'Đã bao gồm thuế' },
@@ -127,9 +148,6 @@ export default {
       return this.typeOptions.filter((option) => option.value === 1 || option.value === 2)
     }
   },
-  created() {
-    if (this.$route.params.id) this.load(this.$route.params.id)
-  },
   methods: {
     async load(id) {
       try {
@@ -137,11 +155,13 @@ export default {
         this.id = data.id
         this.form = {
           name: data.name,
+          documentType: data.documentType == null ? 0 : data.documentType,
           category: data.category,
           type: data.type,
           stockIssueType: data.stockIssueType,
           status: data.status,
-          have_code: data.haveCode
+          have_code: data.haveCode,
+          formCode: data.formCode
         }
       } catch (e) {
         this.error = e.response?.data?.message || 'Không tải được mẫu hóa đơn'
@@ -156,6 +176,28 @@ export default {
       } else {
         this.form.type = 1
         this.form.stockIssueType = null
+      }
+    },
+    onDocumentTypeChange(value) {
+      if (Number(value) === 1) {
+        this.form.name = this.form.name || 'Thông báo hóa đơn điện tử đã lập sai (04/SS-HĐĐT)'
+        this.form.category = null
+        this.form.type = null
+        this.form.stockIssueType = null
+        this.form.have_code = null
+        this.form.formCode = '04/SS-HĐĐT'
+      } else if (Number(value) === 2) {
+        this.form.name = this.form.name || 'Tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử (01/ĐKTĐ-HĐĐT)'
+        this.form.category = null
+        this.form.type = null
+        this.form.stockIssueType = null
+        this.form.have_code = null
+        this.form.formCode = '01/ĐKTĐ-HĐĐT'
+      } else {
+        this.form.category = this.form.category || 1
+        this.form.type = this.form.type || 1
+        this.form.have_code = this.form.have_code == null ? 1 : this.form.have_code
+        this.form.formCode = null
       }
     },
     async onSubmit() {

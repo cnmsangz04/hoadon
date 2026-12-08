@@ -5,6 +5,7 @@ import org.w3c.dom.*;
 import org.xml.sax.InputSource;
 
 import vn.hoadon.invoice.template.service.TemplateException;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 
 import java.io.StringReader;
 import java.util.*;
@@ -33,10 +34,14 @@ public class InvoiceViewModelMapper {
         Map<String, Object> result = new LinkedHashMap<>();
         addPresentationContext(result, context);
         int[] count = {0};
-        var invoiceRoots = elements(document, "/HDon");
-        if (invoiceRoots.size() != 1) {
+        int documentType = snapshot.documentType() == null ? TemplateDocumentType.INVOICE : snapshot.documentType();
+        String rootPath = TemplateDocumentType.root(documentType);
+        var roots = elements(document, rootPath);
+        if (roots.size() != 1) {
             throw TemplateException.invalid(
-                    "DATASET_ROOT_INVALID", "XML hóa đơn phải có đúng một phần tử /HDon");
+                    "DATASET_ROOT_INVALID", documentType == TemplateDocumentType.ERROR_NOTICE
+                            ? "XML thông báo phải có đúng một phần tử /TBao"
+                            : "XML hóa đơn phải có đúng một phần tử /HDon");
         }
         for (var group : snapshot.groups()) {
             if ("document".equals(group.code()) || !group.active()) continue;
@@ -45,20 +50,49 @@ public class InvoiceViewModelMapper {
                     .filter(InvoiceCatalogSnapshot.Field::active)
                     .toList();
             if (groupFields.isEmpty()) continue;
-            var roots = elements(document, group.rootPath());
+            var groupRoots = elements(document, group.rootPath());
             if ("MANY".equals(group.cardinality())) {
                 List<Map<String, Object>> rows = new ArrayList<>();
-                for (var root : roots) rows.add(mapGroupRow(root, group, groupFields, context, count));
+                for (var root : groupRoots) rows.add(mapGroupRow(root, group, groupFields, context, count));
                 result.put(group.code(), rows);
                 continue;
             }
-            if (roots.size() > 1) {
+            if (groupRoots.size() > 1) {
                 throw TemplateException.invalid(
                         "DATASET_CARDINALITY", "Bảng dữ liệu đơn có nhiều dòng: " + group.code());
             }
-            result.putAll(mapGroupRow(roots.isEmpty() ? null : roots.getFirst(), group, groupFields, context, count));
+            result.putAll(mapGroupRow(groupRoots.isEmpty() ? null : groupRoots.getFirst(), group, groupFields, context, count));
         }
-        addSignatureDateContext(result, context);
+        if (documentType == TemplateDocumentType.ERROR_NOTICE) {
+            deriveNoticeValues(result);
+            Object rows = result.get("noticeRows");
+            if (rows instanceof List<?> list) {
+                String noticeType = Objects.toString(result.get("notice.Loai"), "");
+                String noticeDate = Objects.toString(result.get("notice.NTBao"), "");
+                for (Object value : list) {
+                    if (value instanceof Map<?, ?> row) {
+                        @SuppressWarnings("unchecked") Map<String, Object> typedRow = (Map<String, Object>) row;
+                        typedRow.put("noticeRows.NotificationLabel", "2".equals(noticeType) ? "Giải trình" : "Thông báo");
+                        typedRow.put("noticeRows.InvoiceTypeLabel", invoiceTypeLabel(
+                                Objects.toString(typedRow.get("noticeRows.LADHDDT"), ""), noticeDate));
+                    }
+                }
+            }
+        } else if (documentType == TemplateDocumentType.REGISTER_INVOICE) {
+            deriveDeclarationValues(result);
+            Object certs = result.get("declarationCerts");
+            if (certs instanceof List<?> list) {
+                for (Object value : list) if (value instanceof Map<?, ?> row) {
+                    @SuppressWarnings("unchecked") Map<String, Object> typedRow = (Map<String, Object>) row;
+                    deriveDeclarationCertRow(typedRow);
+                }
+            }
+            deriveDeclarationRows(result, "declarationAuthorized", InvoiceViewModelMapper::deriveAuthorizedRow);
+            deriveDeclarationRows(result, "declarationSuspend", InvoiceViewModelMapper::deriveSuspendRow);
+            deriveDeclarationRows(result, "declarationIntegrated", InvoiceViewModelMapper::deriveIntegratedRow);
+        } else {
+            addSignatureDateContext(result, context);
+        }
         return Collections.unmodifiableMap(result);
     }
 
@@ -72,11 +106,117 @@ public class InvoiceViewModelMapper {
             throw TemplateException.invalid("DATASET_LIMIT", "Dữ liệu lặp vượt giới hạn");
         Map<String, Object> result = new LinkedHashMap<>();
         for (var field : fields) {
+            if ("DERIVED".equals(field.sourceType())) continue;
             String value = root == null ? "" : relativeText(root, field.sourcePath());
             if ("invoice.DSCKS.NBan.Signature.SignedAt".equals(field.key())) value = formatSignatureDate(value);
             result.put(field.key(), typed(field, value));
         }
+        deriveNoticeRowValues(result, context);
+        deriveDeclarationRowValues(result);
         return result;
+    }
+
+    private static void deriveDeclarationValues(Map<String, Object> result) {
+        String citizen = Objects.toString(result.get("declaration.CCCDan"), "").trim();
+        String passport = Objects.toString(result.get("declaration.SHChieu"), "").trim();
+        result.put("declaration.Identity", citizen.isBlank() ? passport : citizen);
+        String place = Objects.toString(result.get("declaration.DDanh"), "").trim();
+        String date = Objects.toString(result.get("declaration.NLap"), "").trim();
+        result.put("declaration.DateLine", declarationDateLine(place, date));
+        result.put("declarationSend.CodedRoute", anyEquals(result, "declarationSend.NNTDBKKhan", "1") || anyEquals(result, "declarationSend.CQXLTSCong", "1") ? "1" : "0");
+        result.put("declarationSend.UncodedRoute", anyEquals(result, "declarationSend.CDLTTDCQT", "1") || anyEquals(result, "declarationSend.CDLQTCTN", "1") || anyEquals(result, "declarationSend.TCNNgoai", "1") ? "1" : "0");
+    }
+
+    private static String declarationDateLine(String place, String date) {
+        if (date.isBlank()) return place;
+        try { return (place.isBlank() ? "" : place + ", ") + java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("'ngày' dd 'tháng' MM 'năm' yyyy")); }
+        catch (RuntimeException ex) { return place.isBlank() ? date : place + ", " + date; }
+    }
+
+    private static boolean anyEquals(Map<String, Object> values, String key, String expected) {
+        return expected.equals(Objects.toString(values.get(key), ""));
+    }
+
+    private static void deriveDeclarationRowValues(Map<String, Object> row) {
+        String method = Objects.toString(row.get("declarationCerts.HThuc"), "");
+        if (!method.isBlank()) row.put("declarationCerts.MethodLabel", switch (method) {
+            case "1" -> "Thêm mới";
+            case "2" -> "Gia hạn";
+            case "3" -> "Ngừng sử dụng";
+            default -> method;
+        });
+    }
+
+    private static void deriveDeclarationCertRow(Map<String, Object> row) { deriveDeclarationRowValues(row); }
+
+    private static void deriveAuthorizedRow(Map<String, Object> row) {
+        String value = Objects.toString(row.get("declarationAuthorized.HDBRMVao"), "");
+        row.put("declarationAuthorized.DirectionLabel", switch (value) {
+            case "1" -> "Bán ra";
+            case "2" -> "Mua vào";
+            case "3" -> "Bán ra và mua vào";
+            default -> value;
+        });
+    }
+
+    private static void deriveSuspendRow(Map<String, Object> row) {
+        String name = Objects.toString(row.get("declarationSuspend.TTCGP"), "");
+        String tax = Objects.toString(row.get("declarationSuspend.MSTTCGP"), "");
+        row.put("declarationSuspend.ProviderDisplay", tax.isBlank() ? name : name + " (MST: " + tax + ")");
+    }
+
+    private static void deriveIntegratedRow(Map<String, Object> row) {
+        String name = Objects.toString(row.get("declarationIntegrated.Ten"), "");
+        String tax = Objects.toString(row.get("declarationIntegrated.MST"), "");
+        row.put("declarationIntegrated.OrganizationDisplay", tax.isBlank() ? name : name + " (MST: " + tax + ")");
+        String from = Objects.toString(row.get("declarationIntegrated.TNgay"), "");
+        String to = Objects.toString(row.get("declarationIntegrated.DNgay"), "");
+        row.put("declarationIntegrated.PeriodDisplay", from.isBlank() && to.isBlank() ? "" : from + " - " + to);
+    }
+
+    private static void deriveDeclarationRows(Map<String, Object> result, String key, java.util.function.Consumer<Map<String, Object>> consumer) {
+        Object value = result.get(key);
+        if (value instanceof List<?> list) for (Object row : list) if (row instanceof Map<?, ?> map) {
+            @SuppressWarnings("unchecked") Map<String, Object> typed = (Map<String, Object>) map;
+            consumer.accept(typed);
+        }
+    }
+
+    private static void deriveNoticeValues(Map<String, Object> result) {
+        String place = Objects.toString(result.get("notice.DDanh"), "").trim();
+        String date = Objects.toString(result.get("notice.NTBao"), "").trim();
+        if (date.isBlank()) {
+            result.put("notice.DateLine", place);
+            return;
+        }
+        try {
+            result.put("notice.DateLine", (place.isBlank() ? "" : place + ", ")
+                    + java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("'ngày' dd 'tháng' MM 'năm' yyyy")));
+        } catch (RuntimeException ex) {
+            result.put("notice.DateLine", place.isBlank() ? date : place + ", " + date);
+        }
+    }
+
+    private static void deriveNoticeRowValues(Map<String, Object> row, Map<String, String> context) {
+        String notificationType = Objects.toString(context == null ? "" : context.get("noticeType"), "");
+        if (notificationType.isBlank()) notificationType = Objects.toString(row.get("notice.Loai"), "");
+        row.put("noticeRows.NotificationLabel", "2".equals(notificationType) ? "Giải trình" : "Thông báo");
+        String code = Objects.toString(row.get("noticeRows.LADHDDT"), "");
+        row.put("noticeRows.InvoiceTypeLabel", invoiceTypeLabel(code, Objects.toString(context == null ? "" : context.get("noticeDate"), "")));
+    }
+
+    private static String invoiceTypeLabel(String code, String noticeDate) {
+        boolean old = false;
+        try { old = !noticeDate.isBlank() && java.time.LocalDate.parse(noticeDate).isBefore(java.time.LocalDate.of(2026, 7, 1)); }
+        catch (RuntimeException ignored) { }
+        return switch (code) {
+            case "1" -> old ? "Hóa đơn điện tử theo Nghị định 123/2020/NĐ-CP, Nghị định 70/2025/NĐ-CP" : "Hóa đơn điện tử theo Nghị định 254/2026/NĐ-CP";
+            case "2" -> "Hóa đơn có mã xác thực của CQT theo Nghị định số 51/2010/NĐ-CP và Nghị định số 04/2014/NĐ-CP";
+            case "3" -> "Các loại hóa đơn theo Nghị định số 51/2010/NĐ-CP và Nghị định số 04/2014/NĐ-CP (Trừ hóa đơn điện tử có mã xác thực)";
+            case "4" -> old ? "Hóa đơn đặt in theo Nghị định 123/2020/NĐ-CP" : "Hóa đơn đặt in theo Nghị định 254/2026/NĐ-CP";
+            case "5" -> "Hóa đơn đặt in theo Nghị định 254/2026/NĐ-CP";
+            default -> code;
+        };
     }
 
     private Map<String, Object> mapLegacyHierarchy(
@@ -138,7 +278,10 @@ public class InvoiceViewModelMapper {
 
     private static void addPresentationContext(Map<String, Object> result, Map<String, String> context) {
         if (context == null) return;
-        for (String key : List.of("sampleMarker", "signatureSigner", "signatureSignedAt", "signatureValid", "statusLabel", "lookupCode", "authorityCode")) {
+        for (String key : List.of("sampleMarker", "signatureSigner", "signatureSignedAt", "signatureValid", "statusLabel", "lookupCode", "authorityCode",
+                "noticeNntSignaturePresent", "noticeNntSignatureVerified", "noticeNntSignatureSigner", "noticeNntSignatureSignedAt",
+                    "noticeBuyerSignaturePresent", "noticeBuyerSignatureVerified", "noticeBuyerSignatureSigner", "noticeBuyerSignatureSignedAt",
+                    "declarationNntSignaturePresent", "declarationNntSignatureVerified", "declarationNntSignatureSigner", "declarationNntSignatureSignedAt")) {
             String value = context.get(key);
             if (value != null) result.put("presentation." + key, value);
         }

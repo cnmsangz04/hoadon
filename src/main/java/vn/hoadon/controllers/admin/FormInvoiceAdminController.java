@@ -18,6 +18,7 @@ import vn.hoadon.invoice.template.service.InvoiceFormTemplateService;
 import vn.hoadon.invoice.template.service.InvoiceTemplateService;
 import vn.hoadon.invoice.template.service.TemplateAccess;
 import vn.hoadon.invoice.template.service.TemplateException;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 import vn.hoadon.services.FormInvoiceService;
 
 import java.time.LocalDateTime;
@@ -50,7 +51,7 @@ public ResponseEntity<?> list(@RequestBody Map<String, Object> body,
                               @RequestParam(defaultValue = "10") int size) {
     permission("form-invoice-manage");
 
-    var result = service.pageByCompanySystemWithFilters(null, 1, java.util.Objects.toString(body.get("q"), ""), getInt(body, "category"), getInt(body, "type"), getInt(body, "status"), PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100), Sort.by(Sort.Direction.DESC, "updatedAt")));
+    var result = service.pageByCompanySystemWithFilters(null, 1, java.util.Objects.toString(body.get("q"), ""), getInt(body, "category"), getInt(body, "type"), getInt(body, "status"), getInt(body, "documentType"), PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100), Sort.by(Sort.Direction.DESC, "updatedAt")));
     return ResponseEntity.ok(Map.of("items", result.getContent(), "total", result.getTotalElements(), "per_page", result.getSize(), "current_page", result.getNumber() + 1, "last_page", Math.max(1, result.getTotalPages())));
 }
 
@@ -118,6 +119,7 @@ private Integer getInt(Map<String, Object> body, String key) {
             @RequestParam(value = "stockIssueType", required = false) Integer stockIssueType,
             @RequestParam(value = "status", required = false) Integer status,
             @RequestParam(value = "have_code", required = false) Integer haveCode,
+            @RequestParam(value = "documentType", required = false) Integer documentType,
             @RequestParam(value = "layoutJson", required = false) MultipartFile layoutJson
     ) {
         permission("form-invoice-manage");
@@ -125,7 +127,7 @@ private Integer getInt(Map<String, Object> body, String key) {
 
         try {
             JsonNode layout = layoutJson == null ? null : parseLayoutJson(layoutJson);
-            return transactionTemplate.execute(txStatus -> saveOrUpdateInTransaction(id, name, category, type, stockIssueType, status, haveCode, layout));
+            return transactionTemplate.execute(txStatus -> saveOrUpdateInTransaction(id, name, category, type, stockIssueType, status, haveCode, documentType, layout));
         } catch (TemplateException ex) {
             log.warn("Invalid invoice template JSON: {}", ex.getMessage());
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage(), "code", ex.getCode()));
@@ -139,11 +141,12 @@ private Integer getInt(Map<String, Object> body, String key) {
     }
 
     private ResponseEntity<?> saveOrUpdateInTransaction(Long id, String name, Integer category, Integer type,
-                                                         Integer stockIssueType, Integer status, Integer haveCode, JsonNode layout) {
+                                                         Integer stockIssueType, Integer status, Integer haveCode, Integer documentType, JsonNode layout) {
         FormInvoiceEntity e;
         boolean creating = (id == null);
         var user = currentUser();
         if (user == null) return ResponseEntity.status(403).build();
+        Integer currentDocumentType = null;
         if (creating) {
             e = new FormInvoiceEntity();
             e.setUserId(user.getId());
@@ -155,21 +158,27 @@ private Integer getInt(Map<String, Object> body, String key) {
             e = new FormInvoiceEntity();
             e.setId(id);
             e.setCompanyId(opt.get().getCompanyId());
+            currentDocumentType = opt.get().getDocumentType();
         }
 
         if (!StringUtils.hasText(name)) return ResponseEntity.badRequest().body(Map.of("message", "Name required"));
         e.setName(name);
-        e.setCategory(category != null ? category : 1);
-        e.setType(type != null ? type : (category == null ? 1 : category == 2 ? -1 : category == 6 ? 0 : 1));
-        e.setStockIssueType(stockIssueType);
+        int resolvedDocumentType = TemplateDocumentType.require(documentType == null ? currentDocumentType : documentType);
+        e.setDocumentType(resolvedDocumentType);
+        boolean internalDocument = resolvedDocumentType == TemplateDocumentType.ERROR_NOTICE
+                || resolvedDocumentType == TemplateDocumentType.REGISTER_INVOICE;
+        e.setCategory(internalDocument ? null : category != null ? category : 1);
+        e.setType(internalDocument ? null : type != null ? type : (category == null ? 1 : category == 2 ? -1 : category == 6 ? 0 : 1));
+        e.setStockIssueType(internalDocument ? null : stockIssueType);
         boolean activateAfterCreate = creating && Integer.valueOf(1).equals(status);
         e.setStatus(creating ? 0 : (status != null ? status : 0));
-        e.setHaveCode(haveCode != null ? haveCode : 1);
+        e.setHaveCode(internalDocument ? null : haveCode != null ? haveCode : 1);
 
         if (creating) e.setCompanyId(null);
         e.setSystem(1);
-        e.setFormCode("X");
-        e.setSerial("XXXXXX");
+        e.setFormCode(resolvedDocumentType == TemplateDocumentType.ERROR_NOTICE ? "04/SS-HĐĐT"
+                : resolvedDocumentType == TemplateDocumentType.REGISTER_INVOICE ? "01/ĐKTĐ-HĐĐT" : "X");
+        e.setSerial(internalDocument ? null : "XXXXXX");
         e.setUpdatedAt(LocalDateTime.now());
 
         FormInvoiceEntity saved = creating
@@ -181,6 +190,7 @@ private Integer getInt(Map<String, Object> body, String key) {
             formTemplates.saveInitialVersion(saved.getId(), access);
             FormInvoiceEntity activation = new FormInvoiceEntity();
             activation.setStatus(1);
+            activation.setDocumentType(saved.getDocumentType());
             saved = service.update(saved.getId(), activation)
                     .orElseThrow(() -> new RuntimeException("Unable to activate template"));
         }
@@ -247,6 +257,7 @@ private Integer getInt(Map<String, Object> body, String key) {
                 }
                 FormInvoiceEntity patch = new FormInvoiceEntity();
                 patch.setStatus(status);
+                patch.setDocumentType(current.getDocumentType());
                 FormInvoiceEntity updated = service.update(id, patch).orElse(null);
                 return updated == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(updated);
             });

@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 permissions company-list-page">
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <h4 class="mb-0 font-weight-bold">Danh sách công ty</h4>
       <div>
         <b-button size="sm" variant="outline-primary" class="mr-2" @click="onFilter">

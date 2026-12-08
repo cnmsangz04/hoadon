@@ -31,6 +31,9 @@ public class InvoiceTemplateFieldGroupEntity {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    @Column(name = "document_type", nullable = false)
+    private Integer documentType = 0;
+
     public Long getId() {
         return id;
     }
@@ -93,5 +96,13 @@ public class InvoiceTemplateFieldGroupEntity {
 
     public void setActive(boolean value) {
         this.active = value;
+    }
+
+    public Integer getDocumentType() {
+        return documentType;
+    }
+
+    public void setDocumentType(Integer value) {
+        this.documentType = value;
     }
 }

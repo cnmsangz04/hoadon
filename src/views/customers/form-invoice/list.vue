@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 form-invoices">
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div class="d-flex align-items-center">
         <h4 class="mb-0 font-weight-bold">Danh sách mẫu hóa đơn</h4>
       </div>

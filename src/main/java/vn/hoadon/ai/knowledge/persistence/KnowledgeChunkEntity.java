@@ -19,12 +19,12 @@ public class KnowledgeChunkEntity {
     private Long versionId;
     @Column(name = "chunk_index", nullable = false)
     private Integer chunkIndex;
-    @Column(length = 500)
+    @Column(length = 500, columnDefinition = "NVARCHAR(500)")
     private String heading;
-    @Column(name = "source_location", nullable = false, length = 500)
+    @Column(name = "source_location", nullable = false, length = 500, columnDefinition = "NVARCHAR(500)")
     private String sourceLocation;
     @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "NVARCHAR(MAX)")
     private String content;
     @Column(name = "estimated_tokens", nullable = false)
     private Integer estimatedTokens;

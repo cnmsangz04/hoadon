@@ -8,4 +8,6 @@ public interface InvoiceTemplateFieldGroupRepository
 
     java.util.Optional<InvoiceTemplateFieldGroupEntity> findByCode(String code);
 
+    java.util.List<InvoiceTemplateFieldGroupEntity> findAllByDocumentTypeOrderBySortOrderAscIdAsc(Integer documentType);
+
 }

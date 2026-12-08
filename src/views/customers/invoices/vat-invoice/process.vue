@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 invoice-process">
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <h4 class="mb-0 font-weight-bold">{{ pageTitle }}</h4>
       <b-button size="sm" variant="outline-secondary" @click="$router.push({ name: listRouteName })">
         <i class="fas fa-list mr-1"></i> Danh sách {{ invoiceCategory === 6 ? 'phiếu' : 'hóa đơn' }}

@@ -20,7 +20,7 @@ public class KnowledgeDocumentEntity {
     private Long companyId;
     @Column(name = "category_id")
     private Long categoryId;
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, length = 255, columnDefinition = "NVARCHAR(255)")
     private String title;
     @Column(name = "document_type", nullable = false, length = 16)
     @Enumerated(EnumType.STRING)

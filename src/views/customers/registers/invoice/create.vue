@@ -1,7 +1,7 @@
 ﻿<template>
   <div class="container-fluid py-3 register-invoice-create">
     <!-- Tiêu đề -->
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div class="d-flex align-items-center">
         <h4 class="mb-0 font-weight-bold">Tờ Khai Hóa Đơn Điện Tử</h4>
         <b-badge class="ml-2" variant="light">{{ isCopyMode ? 'Sao chép' : (frmData.action === 'update' ? 'Cập nhật' : 'Tạo mới') }}</b-badge>

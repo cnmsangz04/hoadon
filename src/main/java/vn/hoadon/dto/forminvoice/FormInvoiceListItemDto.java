@@ -7,6 +7,7 @@ public class FormInvoiceListItemDto {
     private String name;
     private String serial;
     private Integer category;
+    private Integer documentType;
     private Integer stockIssueType;
     private String categoryLabel;
     private Integer type;
@@ -24,6 +25,8 @@ public class FormInvoiceListItemDto {
     public void setSerial(String serial) { this.serial = serial; }
     public Integer getCategory() { return category; }
     public void setCategory(Integer category) { this.category = category; }
+    public Integer getDocumentType() { return documentType; }
+    public void setDocumentType(Integer documentType) { this.documentType = documentType; }
     public Integer getStockIssueType() { return stockIssueType; }
     public void setStockIssueType(Integer stockIssueType) { this.stockIssueType = stockIssueType; }
     public String getCategoryLabel() { return categoryLabel; }

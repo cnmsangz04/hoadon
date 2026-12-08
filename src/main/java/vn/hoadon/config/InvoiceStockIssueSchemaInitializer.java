@@ -5,9 +5,6 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.sql.DatabaseMetaData;
-import java.sql.ResultSet;
-import java.sql.Types;
 import java.util.List;
 import java.util.Map;
 
@@ -59,39 +56,38 @@ public class InvoiceStockIssueSchemaInitializer {
     }
 
     private boolean tableExists(String table) {
-        return Boolean.TRUE.equals(jdbc.execute((ConnectionCallback<Boolean>) connection -> {
-            DatabaseMetaData metadata = connection.getMetaData();
-            try (ResultSet result = metadata.getTables(null, null, null, new String[]{"TABLE"})) {
-                while (result.next()) {
-                    if (table.equalsIgnoreCase(result.getString("TABLE_NAME"))) return true;
-                }
-            }
-            return false;
-        }));
+        if (isSqlServer()) {
+            return Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select cast(case when object_id(?) is null then 0 else 1 end as bit)",
+                    Boolean.class, table));
+        }
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select count(*) > 0 from information_schema.tables where lower(table_name) = lower(?)",
+                Boolean.class, table));
     }
 
     private boolean columnExists(String table, String column) {
-        return Boolean.TRUE.equals(jdbc.execute((ConnectionCallback<Boolean>) connection -> {
-            DatabaseMetaData metadata = connection.getMetaData();
-            try (ResultSet result = metadata.getColumns(null, null, null, null)) {
-                while (result.next()) {
-                    if (table.equalsIgnoreCase(result.getString("TABLE_NAME"))
-                            && column.equalsIgnoreCase(result.getString("COLUMN_NAME"))) return true;
-                }
-            }
-            return false;
-        }));
+        if (isSqlServer()) {
+            return Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select cast(case when exists (select 1 from sys.columns "
+                            + "where object_id = object_id(?) and name = ?) then 1 else 0 end as bit)",
+                    Boolean.class, table, column));
+        }
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select count(*) > 0 from information_schema.columns "
+                        + "where lower(table_name) = lower(?) and lower(column_name) = lower(?)",
+                Boolean.class, table, column));
     }
 
     private void ensureFormTypeColumn() {
-        Integer dataType = jdbc.execute((ConnectionCallback<Integer>) connection -> {
-            DatabaseMetaData metadata = connection.getMetaData();
-            try (ResultSet result = metadata.getColumns(null, null, "form_invoices", "type")) {
-                return result.next() ? result.getInt("DATA_TYPE") : null;
-            }
-        });
-        if (dataType == null || dataType != Types.TINYINT) return;
         if (isSqlServer()) {
+            String dataType = jdbc.query(
+                    "select t.name from sys.columns c "
+                            + "join sys.types t on t.user_type_id = c.user_type_id "
+                            + "where c.object_id = object_id(?) and c.name = ?",
+                    result -> result.next() ? result.getString(1) : null,
+                    "form_invoices", "type");
+            if (!"tinyint".equalsIgnoreCase(dataType)) return;
             Map<String, Object> defaultConstraint = jdbc.query(
                     "select dc.name, dc.definition "
                             + "from sys.default_constraints dc "
@@ -114,6 +110,12 @@ public class InvoiceStockIssueSchemaInitializer {
                         + "] default " + definition + " for type");
             }
         } else {
+            String dataType = jdbc.query(
+                    "select data_type from information_schema.columns "
+                            + "where lower(table_name) = lower(?) and lower(column_name) = lower(?)",
+                    result -> result.next() ? result.getString(1) : null,
+                    "form_invoices", "type");
+            if (!"tinyint".equalsIgnoreCase(dataType)) return;
             jdbc.execute("alter table form_invoices alter column type smallint");
         }
     }

@@ -98,6 +98,9 @@ public class RegisterInvoiceEntity {
     @Column(name = "signature_info", columnDefinition = "NVARCHAR(MAX)")
     private String signatureInfo;
 
+    @Column(name = "template_version_id")
+    private Long templateVersionId;
+
     @Column(name = "sign_date")
     private LocalDateTime signDate;
 
@@ -166,6 +169,8 @@ public class RegisterInvoiceEntity {
     public void setSignedXml(String signedXml) { this.signedXml = signedXml; }
     public String getSignatureInfo() { return signatureInfo; }
     public void setSignatureInfo(String signatureInfo) { this.signatureInfo = signatureInfo; }
+    public Long getTemplateVersionId() { return templateVersionId; }
+    public void setTemplateVersionId(Long templateVersionId) { this.templateVersionId = templateVersionId; }
     public LocalDateTime getSignDate() { return signDate; }
     public void setSignDate(LocalDateTime signDate) { this.signDate = signDate; }
     public Integer getStatus() { return status; }

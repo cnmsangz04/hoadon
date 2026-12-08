@@ -100,6 +100,12 @@
       meta: { requiresAdmin: true, title: "Danh mục kiến thức" },
     },
     {
+      path: "ai/settings",
+      name: "admin-ai-settings",
+      component: () => import("../../views/administrators/ai/settings.vue"),
+      meta: { requiresAdmin: true, title: "Cấu hình AI" },
+    },
+    {
       path: "telegram/config",
       name: "admin-telegram-config",
       component: () =>

@@ -1,5 +1,6 @@
 package vn.hoadon.ai.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,22 +24,31 @@ public class DefaultAiService implements AiService {
     private static final Logger log = LoggerFactory.getLogger(DefaultAiService.class);
 
     private final AiProperties properties;
+    private final AiFeatureSettingsService settingsService;
     private final Map<String, AiProvider> providers;
     private final AiDataSanitizer dataSanitizer;
     private final AiScopeValidator scopeValidator;
     private final AiRateLimiter rateLimiter;
     private final AiUsageRecorder usageRecorder;
 
+    @Autowired
     public DefaultAiService(AiProperties properties, List<AiProvider> providers,
                             AiDataSanitizer dataSanitizer, AiScopeValidator scopeValidator,
                             AiRateLimiter rateLimiter,
-                            AiUsageRecorder usageRecorder) {
+                            AiUsageRecorder usageRecorder, AiFeatureSettingsService settingsService) {
         this.properties = properties;
         this.providers = indexProviders(providers);
         this.dataSanitizer = dataSanitizer;
         this.scopeValidator = scopeValidator;
         this.rateLimiter = rateLimiter;
         this.usageRecorder = usageRecorder;
+        this.settingsService = settingsService;
+    }
+
+    public DefaultAiService(AiProperties properties, List<AiProvider> providers,
+                            AiDataSanitizer dataSanitizer, AiScopeValidator scopeValidator,
+                            AiRateLimiter rateLimiter, AiUsageRecorder usageRecorder) {
+        this(properties, providers, dataSanitizer, scopeValidator, rateLimiter, usageRecorder, null);
     }
 
     @Override
@@ -91,10 +101,12 @@ public class DefaultAiService implements AiService {
             throw new IllegalArgumentException("Yêu cầu AI không hợp lệ");
         }
         scopeValidator.validate(context);
-        if (!properties.isEnabled()) {
+        if (!(settingsService == null ? properties.isEnabled() : settingsService.isEnabled())) {
             throw new AiServiceException("AI_DISABLED", "Chức năng AI đang tắt");
         }
-        if (!properties.isFeatureEnabled(context.feature())) {
+        if (!(settingsService == null
+                ? properties.isFeatureEnabled(context.feature())
+                : settingsService.isFeatureEnabled(context.feature()))) {
             throw new AiServiceException("AI_FEATURE_DISABLED", "Chức năng AI này đang tắt");
         }
         if (totalCharacters(request) > Math.max(1, properties.getMaxInputChars())) {

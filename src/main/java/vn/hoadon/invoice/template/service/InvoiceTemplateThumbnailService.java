@@ -14,6 +14,8 @@ import vn.hoadon.entity.CompanyEntity;
 import vn.hoadon.invoice.template.catalog.InvoiceFixtureFactory;
 import vn.hoadon.invoice.template.persistence.InvoiceTemplateDraftEntity;
 import vn.hoadon.invoice.template.persistence.InvoiceTemplateEntity;
+import vn.hoadon.invoice.template.persistence.InvoiceTemplateVersionEntity;
+import vn.hoadon.invoice.template.persistence.InvoiceTemplateVersionRepository;
 import vn.hoadon.invoice.template.render.TemplateRenderService;
 import vn.hoadon.repositories.FormInvoiceRepository;
 import vn.hoadon.repositories.CompanyRepository;
@@ -30,6 +32,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class InvoiceTemplateThumbnailService {
@@ -40,16 +43,18 @@ public class InvoiceTemplateThumbnailService {
     private final InvoiceFixtureFactory fixtures;
     private final ObjectMapper mapper;
     private final TemplateRenderService renders;
+    private final InvoiceTemplateVersionRepository versions;
 
     public InvoiceTemplateThumbnailService(FormInvoiceRepository forms, CompanyRepository companies, CompanyBankRepository banks,
                                            InvoiceFixtureFactory fixtures, ObjectMapper mapper,
-                                           TemplateRenderService renders) {
+                                           TemplateRenderService renders, InvoiceTemplateVersionRepository versions) {
         this.forms = forms;
         this.companies = companies;
         this.banks = banks;
         this.fixtures = fixtures;
         this.mapper = mapper;
         this.renders = renders;
+        this.versions = versions;
     }
 
     @Transactional
@@ -65,14 +70,33 @@ public class InvoiceTemplateThumbnailService {
                 company = companies.findById(template.getCompanyId()).orElse(null);
                 if (company != null) bank = banks.findByCompany(company).stream().findFirst().orElse(null);
             }
-            String xml = fixtures.sample(sampleForm, company, bank, 3);
-            com.fasterxml.jackson.databind.JsonNode layout = mapper.readTree(draft.getSourceContent());
-            byte[] pdf = renders.renderPdf(layout, xml, draft.getManifestJson(), template.getScope(), template.getCompanyId());
+            String xml = sampleXml(template, sampleForm, company, bank);
+            InvoiceTemplateVersionEntity version = draft == null ? latestVersion(template) : null;
+            String sourceContent = draft != null ? draft.getSourceContent() : version.getSourceContent();
+            String manifestJson = draft != null ? draft.getManifestJson() : version.getManifestJson();
+            com.fasterxml.jackson.databind.JsonNode layout = mapper.readTree(sourceContent);
+            byte[] pdf = renders.renderPdf(layout, xml, manifestJson, template.getScope(), template.getCompanyId());
             byte[] png = firstPage(pdf);
             for (FormInvoiceEntity form : linkedForms) update(form, png);
         } catch (Exception ex) {
             log.warn("Không tạo được ảnh xem trước cho template {}: {}", template.getId(), ex.getMessage());
         }
+    }
+
+    private InvoiceTemplateVersionEntity latestVersion(InvoiceTemplateEntity template) {
+        return versions.findTopByTemplateIdOrderByVersionNoDesc(template.getId())
+                .orElseThrow(() -> new IllegalStateException("Mẫu chưa có phiên bản phát hành"));
+    }
+
+    private String sampleXml(InvoiceTemplateEntity template, FormInvoiceEntity form,
+                             CompanyEntity company, CompanyBankEntity bank) {
+        if (Objects.equals(template.getDocumentType(), TemplateDocumentType.ERROR_NOTICE)) {
+            return fixtures.sampleErrorNotice(3);
+        }
+        if (Objects.equals(template.getDocumentType(), TemplateDocumentType.REGISTER_INVOICE)) {
+            return fixtures.sampleRegisterInvoice();
+        }
+        return fixtures.sample(form, company, bank, 3);
     }
 
     private void update(FormInvoiceEntity form, byte[] png) throws Exception {

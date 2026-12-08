@@ -18,10 +18,11 @@ public class InvoiceTemplateFieldController extends BaseController {
     public Object list(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String group,
+            @RequestParam(required = false) Integer documentType,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return service.list(q, group, active, page, size, access());
+        return service.list(q, group, documentType, active, page, size, access());
     }
 
     @PostMapping

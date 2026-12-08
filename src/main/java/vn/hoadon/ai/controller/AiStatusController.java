@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.hoadon.ai.config.AiProperties;
 import vn.hoadon.ai.provider.AiProvider;
+import vn.hoadon.ai.service.AiFeatureSettingsService;
 import vn.hoadon.controllers.base.BaseController;
 
 import java.util.LinkedHashMap;
@@ -17,10 +18,13 @@ import java.util.Map;
 public class AiStatusController extends BaseController {
     private final AiProperties properties;
     private final List<AiProvider> providers;
+    private final AiFeatureSettingsService settingsService;
 
-    public AiStatusController(AiProperties properties, List<AiProvider> providers) {
+    public AiStatusController(AiProperties properties, List<AiProvider> providers,
+                              AiFeatureSettingsService settingsService) {
         this.properties = properties;
         this.providers = providers;
+        this.settingsService = settingsService;
     }
 
     @GetMapping("/status")
@@ -35,10 +39,10 @@ public class AiStatusController extends BaseController {
                 .orElse(false);
 
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("enabled", properties.isEnabled());
+        response.put("enabled", settingsService.isEnabled());
         response.put("provider", properties.getProvider());
         response.put("configured", configured);
-        response.put("features", properties.featureStates());
+        response.put("features", settingsService.featureStates());
         return ResponseEntity.ok(response);
     }
 }

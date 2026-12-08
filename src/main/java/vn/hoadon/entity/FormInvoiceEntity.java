@@ -37,6 +37,9 @@ public class FormInvoiceEntity {
     @Column(name = "system", columnDefinition = "tinyint")
     private Integer system; // 0: company/customer, 1: system
 
+    @Column(name = "document_type", nullable = false)
+    private Integer documentType = 0; // 0: invoice/stock issue, 1: error notice
+
     @Column(name = "type", columnDefinition = "smallint")
     private Integer type; // -1: sales invoice tax included, 0: no tax rate (stock issue), 1: one rate, 2: multi rate
 
@@ -77,6 +80,8 @@ public class FormInvoiceEntity {
     public void setPhoto(String photo) { this.photo = photo; }
     public Integer getSystem() { return system; }
     public void setSystem(Integer system) { this.system = system; }
+    public Integer getDocumentType() { return documentType; }
+    public void setDocumentType(Integer documentType) { this.documentType = documentType; }
     public Integer getType() { return type; }
     public void setType(Integer type) { this.type = type; }
     public Integer getCategory() { return category; }

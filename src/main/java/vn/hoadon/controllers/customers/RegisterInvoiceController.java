@@ -25,6 +25,7 @@ import vn.hoadon.services.patvan.PatvanMessageType;
 import vn.hoadon.services.patvan.PatvanPostResult;
 import vn.hoadon.services.patvan.PatvanTransmissionService;
 import vn.hoadon.services.patvan.PatvanCallbackService;
+import vn.hoadon.invoice.template.service.RegisterInvoiceDocumentService;
 
 import java.net.URI;
 import java.time.LocalDate;
@@ -50,6 +51,7 @@ public class RegisterInvoiceController extends BaseController {
     private final CompanyRepository companyRepository;
     private final PatvanTransmissionService patvanTransmissionService;
     private final PatvanCallbackService patvanCallbackService;
+    private final RegisterInvoiceDocumentService documentService;
     @Autowired private HashInvoiceRepository hashInvoiceRepository;
     // Replace repository with service per 3-layer architecture
     @Autowired(required = false)
@@ -62,11 +64,13 @@ public class RegisterInvoiceController extends BaseController {
     public RegisterInvoiceController(RegisterInvoiceService service,
                                      CompanyRepository companyRepository,
                                      PatvanTransmissionService patvanTransmissionService,
-                                     PatvanCallbackService patvanCallbackService) {
+                                     PatvanCallbackService patvanCallbackService,
+                                     RegisterInvoiceDocumentService documentService) {
         this.service = service;
         this.companyRepository = companyRepository;
         this.patvanTransmissionService = patvanTransmissionService;
         this.patvanCallbackService = patvanCallbackService;
+        this.documentService = documentService;
     }
 
     @GetMapping("/{id}")
@@ -339,6 +343,7 @@ public class RegisterInvoiceController extends BaseController {
         // Signing and responses
         e.setSignedXml(src.getSignedXml());
         e.setSignatureInfo(src.getSignatureInfo());
+        e.setTemplateVersionId(src.getTemplateVersionId());
         // Preserve signature date
         try { e.setSignDate(src.getSignDate()); } catch (NoSuchMethodError | Exception ignored) {}
         e.setResponseReceiveFile(src.getResponseReceiveFile());
@@ -765,6 +770,35 @@ public class RegisterInvoiceController extends BaseController {
         }
         Optional<String> xmlOpt = service.getXmlForDownload(id);
         return xmlOpt.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping(value = "/{id}/view", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> viewHtml(@PathVariable Long id) {
+        Optional<RegisterInvoiceEntity> declaration = service.findById(id);
+        if (declaration.isEmpty()) return ResponseEntity.notFound().build();
+        UserEntity user = currentUser();
+        if (!canAccessRegisterInvoice(user, declaration.get())) return ResponseEntity.status(403).build();
+        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML)
+                .header("Cache-Control", "no-store")
+                .body(documentService.html(declaration.get().getCompanyId(), id));
+    }
+
+    @GetMapping(value = "/{id}/download-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> downloadPdf(@PathVariable Long id) {
+        return declarationPdf(id, true);
+    }
+
+    private ResponseEntity<byte[]> declarationPdf(Long id, boolean attachment) {
+        Optional<RegisterInvoiceEntity> declaration = service.findById(id);
+        if (declaration.isEmpty()) return ResponseEntity.notFound().build();
+        UserEntity user = currentUser();
+        if (!canAccessRegisterInvoice(user, declaration.get())) return ResponseEntity.status(403).build();
+        byte[] bytes = documentService.pdf(declaration.get().getCompanyId(), id);
+        String disposition = (attachment ? "attachment" : "inline") + "; filename=\"to-khai-" + id + ".pdf\"";
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", disposition)
+                .header("Cache-Control", "no-store")
+                .body(bytes);
     }
 
     @DeleteMapping("/{id}")

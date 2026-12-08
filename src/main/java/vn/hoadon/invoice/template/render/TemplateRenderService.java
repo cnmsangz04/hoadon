@@ -139,7 +139,11 @@ public class TemplateRenderService {
         } else if (!Objects.equals(companyId, access.companyId())) throw TemplateException.missing();
     }
 
-    public byte[] bytes(InvoiceRenderArtifactEntity artifact) { return storage.read(artifact.getStorageKey(), artifact.getSha256()); }
+    public byte[] bytes(InvoiceRenderArtifactEntity artifact) {
+        byte[] bytes = storage.read(artifact.getStorageKey(), artifact.getSha256());
+        if (storageCleanup != null) storageCleanup.deleteTransientInvoiceArtifact(artifact);
+        return bytes;
+    }
 
     public String html(InvoiceRenderJobEntity job) {
         String html = job.getSourceContent();
@@ -199,9 +203,25 @@ public class TemplateRenderService {
         return pdfRenderer.render(html, assets.resources(manifest, scope, companyId)).bytes();
     }
 
+    public byte[] renderDocumentPdf(com.fasterxml.jackson.databind.JsonNode layout, String xml, String manifest,
+                                    String scope, Long companyId, Map<String, String> context) {
+        String html = compileLayout(layout, xml, context == null ? Map.of() : context);
+        return pdfRenderer.render(html, assets.resources(manifest, scope, companyId)).bytes();
+    }
+
     public String designerPreview(com.fasterxml.jackson.databind.JsonNode layout, String xml, String manifest, String scope, Long companyId) {
         String html = compileLayout(layout, xml, Map.of("sampleMarker", "SAMPLE", "lookupCode", "SAMPLE0001",
                 "lookup_code", "SAMPLE0001", "code_cqt", "MCCQT-MINH-HOA"));
+        return inlineResources(html, manifest, scope, companyId);
+    }
+
+    public String renderDocumentHtml(com.fasterxml.jackson.databind.JsonNode layout, String xml, String manifest,
+                                     String scope, Long companyId, Map<String, String> context) {
+        String html = compileLayout(layout, xml, context == null ? Map.of() : context);
+        return inlineResources(html, manifest, scope, companyId);
+    }
+
+    private String inlineResources(String html, String manifest, String scope, Long companyId) {
         for (var entry : assets.resources(manifest, scope, companyId).entrySet()) {
             var resource = entry.getValue();
             String url = "https://invoice-assets.invalid/" + entry.getKey();
@@ -213,7 +233,7 @@ public class TemplateRenderService {
 
     private String compileLayout(com.fasterxml.jackson.databind.JsonNode layout, String xml, Map<String, String> parameters) {
         Map<String, Object> data = new LinkedHashMap<>(viewModels.map(xml, parameters, compiler.catalogSnapshot(layout)));
-        if ("SAMPLE".equals(parameters.get("sampleMarker"))) {
+        if ("SAMPLE".equals(parameters.get("sampleMarker")) && layout.path("documentType").asInt(0) == 0) {
             String signer = Objects.toString(data.get("seller.Ten"), "").trim();
             if (signer.isBlank()) signer = "CÔNG TY MINH HỌA";
             String signedAt = Objects.toString(data.get("common.NLap"), "20-01-2026");

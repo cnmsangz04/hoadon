@@ -57,7 +57,7 @@
     </div>
 
     <b-card class="mt-4 shadow-sm purchase-history-card">
-      <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
         <h5 class="mb-0 font-weight-bold">Lịch sử mua gói</h5>
         <b-button size="sm" variant="outline-secondary" @click="loadPurchases">
           Tải lại

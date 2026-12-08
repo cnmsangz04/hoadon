@@ -41,7 +41,13 @@ public class InvoiceTemplateFieldService {
             String rootPath,
             int sortOrder,
             boolean active,
-            Long expectedLockVersion) {}
+            Long expectedLockVersion,
+            Integer documentType) {
+        public GroupInput(String code, String label, String cardinality, String rootPath,
+                           int sortOrder, boolean active, Long expectedLockVersion) {
+            this(code, label, cardinality, rootPath, sortOrder, active, expectedLockVersion, null);
+        }
+    }
 
     public record FieldList(
             List<InvoiceCatalogSnapshot.Field> items, long total, int page, int size) {}
@@ -61,7 +67,7 @@ public class InvoiceTemplateFieldService {
 
     @Transactional(readOnly = true)
     public FieldList list(
-            String query, String group, Boolean active, int page, int size, TemplateAccess access) {
+            String query, String group, Integer documentType, Boolean active, int page, int size, TemplateAccess access) {
         access.requireSystemManager();
         var pageable =
                 PageRequest.of(
@@ -74,12 +80,18 @@ public class InvoiceTemplateFieldService {
                         : groups.findByCode(group)
                                 .map(InvoiceTemplateFieldGroupEntity::getId)
                                 .orElse(-1L);
+        Set<Long> documentGroupIds = documentType == null ? null
+                : groups.findAllByDocumentTypeOrderBySortOrderAscIdAsc(documentType).stream()
+                .map(InvoiceTemplateFieldGroupEntity::getId).collect(java.util.stream.Collectors.toSet());
         var result =
                 fields.findAll(
                         (root, cq, cb) -> {
                             List<Predicate> filters = new ArrayList<>();
                             if (groupId != null)
                                 filters.add(cb.equal(root.get("groupId"), groupId));
+                            if (documentGroupIds != null)
+                                filters.add(documentGroupIds.isEmpty()
+                                        ? cb.disjunction() : root.get("groupId").in(documentGroupIds));
                             if (active != null) filters.add(cb.equal(root.get("active"), active));
                             if (query != null && !query.isBlank()) {
                                 String keyword =
@@ -114,6 +126,11 @@ public class InvoiceTemplateFieldService {
     }
 
     @Transactional(readOnly = true)
+    public FieldList list(String query, String group, Boolean active, int page, int size, TemplateAccess access) {
+        return list(query, group, null, active, page, size, access);
+    }
+
+    @Transactional(readOnly = true)
     public Object metadata(TemplateAccess access) {
         access.requireSystemManager();
         var source = catalog.working();
@@ -129,6 +146,7 @@ public class InvoiceTemplateFieldService {
             item.put("cardinality", group.cardinality());
             item.put("rootPath", group.rootPath());
             item.put("fieldCount", groupFields.size());
+            item.put("documentType", group.documentTypeOrInvoice());
             return item;
         }).toList();
         return Map.of(
@@ -247,9 +265,20 @@ public class InvoiceTemplateFieldService {
         if (input.sourcePath() == null || input.sourcePath().length() > 700)
             invalid("Đường dẫn nguồn không hợp lệ");
         String sourcePath = input.sourcePath().trim();
-        if (sourcePath.startsWith("/") || sourcePath.startsWith("HDon/"))
+        if (sourcePath.startsWith("/") || sourcePath.startsWith("HDon/") || sourcePath.startsWith("TBao/"))
             invalid("Đường dẫn XML phải là đường dẫn tương đối của bảng dữ liệu");
-        if (!"XML".equals(input.sourceType())) invalid("Phần tử chỉ được lấy dữ liệu từ XML hóa đơn");
+        int documentType = group.getDocumentType() == null ? TemplateDocumentType.INVOICE : group.getDocumentType();
+        boolean derived = "DERIVED".equals(input.sourceType());
+        if (!"XML".equals(input.sourceType()) && !derived) invalid("Nguồn dữ liệu không hợp lệ");
+        if (derived && !(documentType == TemplateDocumentType.ERROR_NOTICE
+                && Set.of("noticeRows.InvoiceTypeLabel", "noticeRows.NotificationLabel", "notice.DateLine").contains(input.key()))
+                && !(documentType == TemplateDocumentType.REGISTER_INVOICE && Set.of(
+                "declaration.Identity", "declaration.DateLine", "declarationSend.CodedRoute",
+                "declarationSend.UncodedRoute", "declarationCerts.MethodLabel",
+                "declarationAuthorized.DirectionLabel", "declarationSuspend.ProviderDisplay",
+                "declarationIntegrated.OrganizationDisplay", "declarationIntegrated.PeriodDisplay").contains(input.key()))) {
+            invalid("Phần tử dẫn xuất không được hỗ trợ");
+        }
         if (!Set.of("STRING", "INTEGER", "DECIMAL", "DATE", "BOOLEAN")
                 .contains(Objects.toString(input.valueType(), "")))
             invalid("Kiểu dữ liệu không hợp lệ");
@@ -257,7 +286,7 @@ public class InvoiceTemplateFieldService {
         if (input.description() != null && input.description().length() > 2000)
             invalid("Mô tả vượt 2000 ký tự");
         if (input.defaultFormatter() == null
-                || !Set.of("plainText", "date", "decimal", "moneyByCurrency", "invoiceNumber")
+                || !Set.of("plainText", "date", "dateTime", "decimal", "moneyByCurrency", "invoiceNumber")
                         .contains(input.defaultFormatter())) invalid("Định dạng không hợp lệ");
         entity.setLabel(input.label().trim());
         entity.setGroupId(group.getId());
@@ -266,7 +295,7 @@ public class InvoiceTemplateFieldService {
         entity.setValueType(input.valueType());
         entity.setMaxLength(input.maxLength());
         entity.setDefaultFormatter(input.defaultFormatter());
-        entity.setApplicableInvoiceTypes(normalizeInvoiceTypes(input.applicableInvoiceTypes()));
+        entity.setApplicableInvoiceTypes(normalizeInvoiceTypes(input.applicableInvoiceTypes(), documentType));
         entity.setDescription(input.description());
         entity.setRequiredDisplay(input.requiredDisplay());
         entity.setActive(input.active());
@@ -279,8 +308,16 @@ public class InvoiceTemplateFieldService {
         return fields.saveAndFlush(entity);
     }
 
-    private String normalizeInvoiceTypes(String value) {
+    private String normalizeInvoiceTypes(String value, int documentType) {
         if (value == null || value.isBlank()) invalid("Phải chọn ít nhất một loại hóa đơn");
+        if (documentType == TemplateDocumentType.ERROR_NOTICE) {
+            if (!"TBSS".equals(value.trim())) invalid("Loại chứng từ áp dụng không hợp lệ");
+            return "TBSS";
+        }
+        if (documentType == TemplateDocumentType.REGISTER_INVOICE) {
+            if (!"DKSD".equals(value.trim())) invalid("Loại chứng từ áp dụng không hợp lệ");
+            return "DKSD";
+        }
         var allowed = List.of("1", "2", "6", "6:1", "6:2");
         var selected = Arrays.stream(value.split(","))
                 .map(String::trim)
@@ -309,14 +346,29 @@ public class InvoiceTemplateFieldService {
             invalid("Kiểu nhóm không hợp lệ");
         if (input.rootPath() == null || input.rootPath().isBlank() || input.rootPath().length() > 700)
             invalid("Đường dẫn XML của nhóm không hợp lệ");
-        if (!input.rootPath().trim().matches("/HDon(?:/[A-Za-z_][A-Za-z0-9_.-]*)*"))
-            invalid("Đường dẫn XML của bảng phải là đường dẫn tuyệt đối bắt đầu bằng /HDon");
+        int documentType = input.documentType() == null
+                ? (entity.getDocumentType() == null ? TemplateDocumentType.INVOICE : entity.getDocumentType())
+                : TemplateDocumentType.require(input.documentType());
+        if (id != null && input.documentType() != null
+                && !Objects.equals(documentType, entity.getDocumentType())) {
+            invalid("Không được thay đổi loại chứng từ của nhóm dữ liệu");
+        }
+        String root = input.rootPath().trim();
+        boolean validRoot = documentType == TemplateDocumentType.ERROR_NOTICE
+                ? root.matches("(?:/TBao|[A-Za-z_][A-Za-z0-9_.-]*(?:/[A-Za-z_][A-Za-z0-9_.-]*)*)")
+                : documentType == TemplateDocumentType.REGISTER_INVOICE
+                ? root.matches("(?:/TKhai|[A-Za-z_][A-Za-z0-9_.-]*(?:/[A-Za-z_][A-Za-z0-9_.-]*)*)")
+                : root.matches("/HDon(?:/[A-Za-z_][A-Za-z0-9_.-]*)*");
+        if (!validRoot) invalid(documentType == TemplateDocumentType.ERROR_NOTICE
+                ? "Đường dẫn XML của bảng không hợp lệ"
+                : "Đường dẫn XML của bảng phải là đường dẫn tuyệt đối bắt đầu bằng /HDon");
         entity.setCode(input.code());
         entity.setLabel(input.label().trim());
         entity.setCardinality(input.cardinality());
         entity.setRootPath(input.rootPath().trim());
         entity.setSortOrder(input.sortOrder());
         entity.setActive(input.active());
+        entity.setDocumentType(documentType);
         entity = groups.saveAndFlush(entity);
         catalog.checkpoint(access.actorId());
         return entity;

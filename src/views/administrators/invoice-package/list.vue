@@ -1,6 +1,6 @@
 <template>
   <div class="container-fluid py-3 invoice-package-admin">
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <h4 class="mb-0 font-weight-bold">Quản lý gói hóa đơn</h4>
       <b-button size="sm" variant="outline-primary" @click="reloadAll">
         <i class="fas fa-sync-alt mr-1"></i>

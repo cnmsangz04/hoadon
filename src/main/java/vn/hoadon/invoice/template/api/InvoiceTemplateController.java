@@ -18,7 +18,7 @@ import java.util.Map;
 @RestController
 @RequestMapping({"/v1/invoice-templates", "/v1/administrator/invoice-templates"})
 public class InvoiceTemplateController extends BaseController {
-    public record CreateRequest(@NotBlank @Size(max = 255) String name, @Min(1) @Max(2) int category, Long sourceVersionId, JsonNode layout) { }
+    public record CreateRequest(@NotBlank @Size(max = 255) String name, Integer category, Integer documentType, Long sourceVersionId, JsonNode layout) { }
     public record SaveRequest(@NotNull Long expectedLockVersion, @NotNull JsonNode layout) { }
     public record RevisionRequest(@NotNull Long expectedLockVersion) { }
     public record DesignerPreviewRequest(@NotNull JsonNode layout, @Min(0) @Max(60) int rows) { }
@@ -50,9 +50,10 @@ public class InvoiceTemplateController extends BaseController {
     @GetMapping
     public Object list(HttpServletRequest request, @RequestParam(defaultValue = "COMPANY") String scope,
                        @RequestParam(required = false) String q, @RequestParam(required = false) Integer category,
+                       @RequestParam(required = false) Integer documentType,
                        @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
         var access = access(request, false);
-        return service.list(access, request.getRequestURI().contains("/administrator/") ? "SYSTEM" : "COMPANY_AND_SYSTEM", q, category, page, size);
+        return service.list(access, request.getRequestURI().contains("/administrator/") ? "SYSTEM" : "COMPANY_AND_SYSTEM", q, category, documentType, page, size);
     }
 
     @GetMapping("/catalog")
@@ -64,23 +65,28 @@ public class InvoiceTemplateController extends BaseController {
         var source = version == null ? catalog.latest() : catalog.snapshot(version);
         Integer category = null;
         Integer stockIssueType = null;
+        Integer documentType = 0;
         if (formId != null) {
             var invoiceType = formTemplates.invoiceType(formId, currentAccess);
             category = invoiceType.category();
             stockIssueType = invoiceType.stockIssueType();
+            documentType = invoiceType.documentType();
         } else if (templateId != null) {
             var invoiceType = service.invoiceType(templateId, currentAccess);
             category = invoiceType.category();
             stockIssueType = invoiceType.stockIssueType();
+            documentType = invoiceType.documentType();
         }
-        var filteredSource = category == null ? source : source.forInvoiceType(category, stockIssueType);
-        var fields = filteredSource.fields().stream().map(field -> {
+        var filteredSource = source.forDocumentType(documentType);
+        if (documentType == 0 && category != null) filteredSource = filteredSource.forInvoiceType(category, stockIssueType);
+        final var fieldCatalog = filteredSource;
+        var fields = fieldCatalog.fields().stream().map(field -> {
             Map<String, Object> row = new java.util.LinkedHashMap<>();
             row.put("key", field.key()); row.put("label", field.label()); row.put("group", field.group());
             row.put("repeated", field.repeated());
-            row.put("rowScope", filteredSource.groupRowScope(field.group()));
+            row.put("rowScope", fieldCatalog.groupRowScope(field.group()));
             row.put("sourceType", field.sourceType());
-            row.put("valueType", field.valueType()); row.put("defaultFormatter", field.defaultFormatter()); row.put("active", filteredSource.isFieldAvailable(field));
+            row.put("valueType", field.valueType()); row.put("defaultFormatter", field.defaultFormatter()); row.put("active", fieldCatalog.isFieldAvailable(field));
             row.put("applicableInvoiceTypes", field.applicableInvoiceTypes());
             return row;
         }).toList();
@@ -102,9 +108,11 @@ public class InvoiceTemplateController extends BaseController {
     @PostMapping
     public Object create(HttpServletRequest request, @Valid @RequestBody CreateRequest body, @RequestHeader("Idempotency-Key") String key) {
         var access = access(request, true);
+        int documentType = TemplateDocumentType.require(body.documentType());
+        if (!access.systemManager() && documentType != TemplateDocumentType.INVOICE) throw TemplateException.missing();
         return body.sourceVersionId() == null
-                ? service.create(body.name(), body.category(), null, access.systemManager(), key, access, body.layout())
-                : service.clonePublished(body.name(), body.category(), body.sourceVersionId(), access.systemManager(), key, access);
+                ? service.create(body.name(), body.category(), null, documentType, null, access.systemManager(), key, access, body.layout())
+                : service.clonePublished(body.name(), body.category(), documentType, body.sourceVersionId(), access.systemManager(), key, access);
     }
 
     @GetMapping("/{id}")

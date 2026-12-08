@@ -37,7 +37,7 @@ public class ErrorMessageEntity {
     @Column(name = "tax_response_number", length = 100)
     private String taxResponseNumber;
 
-    @Column(name = "form_pattern", length = 30, nullable = false)
+    @Column(name = "form_pattern", length = 30, nullable = false, columnDefinition = "NVARCHAR(30)")
     private String formPattern = "04/SS-HĐĐT";
 
     @Column(name = "message_type", length = 30, nullable = false)
@@ -75,6 +75,9 @@ public class ErrorMessageEntity {
 
     @Column(name = "signed_xml", columnDefinition = "NVARCHAR(MAX)")
     private String signedXml;
+
+    @Column(name = "template_version_id")
+    private Long templateVersionId;
 
     @Column(name = "signature_info", columnDefinition = "NVARCHAR(MAX)")
     private String signatureInfo;
@@ -154,6 +157,8 @@ public class ErrorMessageEntity {
     public void setDocumentType(String documentType) { this.documentType = documentType; }
     public String getSignedXml() { return signedXml; }
     public void setSignedXml(String signedXml) { this.signedXml = signedXml; }
+    public Long getTemplateVersionId() { return templateVersionId; }
+    public void setTemplateVersionId(Long templateVersionId) { this.templateVersionId = templateVersionId; }
     public String getSignatureInfo() { return signatureInfo; }
     public void setSignatureInfo(String signatureInfo) { this.signatureInfo = signatureInfo; }
     public LocalDateTime getSignDate() { return signDate; }

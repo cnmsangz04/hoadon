@@ -13,6 +13,8 @@ import vn.hoadon.services.patvan.PatvanPostResult;
 import vn.hoadon.services.patvan.PatvanTransmissionService;
 import vn.hoadon.services.patvan.PatvanCallbackService;
 import vn.hoadon.util.ErrorMessageXmlBuilder;
+import vn.hoadon.invoice.template.service.InvoiceFormTemplateService;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,6 +30,7 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
     private final HistoryRepository historyRepository;
     private final PatvanTransmissionService patvanTransmissionService;
     private final PatvanCallbackService patvanCallbackService;
+    private final InvoiceFormTemplateService formTemplates;
 
     public ErrorMessageServiceImpl(ErrorMessageRepository repository,
                                    InvoiceRepository invoiceRepository,
@@ -36,7 +39,8 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
                                    ProvinceRepository provinceRepository,
                                    HistoryRepository historyRepository,
                                    PatvanTransmissionService patvanTransmissionService,
-                                   PatvanCallbackService patvanCallbackService) {
+                                   PatvanCallbackService patvanCallbackService,
+                                   InvoiceFormTemplateService formTemplates) {
         this.repository = repository;
         this.invoiceRepository = invoiceRepository;
         this.formInvoiceRepository = formInvoiceRepository;
@@ -45,6 +49,7 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
         this.historyRepository = historyRepository;
         this.patvanTransmissionService = patvanTransmissionService;
         this.patvanCallbackService = patvanCallbackService;
+        this.formTemplates = formTemplates;
     }
 
     @Override
@@ -99,6 +104,16 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
             existing.setSignatureInfo(signatureInfo);
             existing.setSignDate(LocalDateTime.now());
             existing.setStatus(1);
+            if (existing.getTemplateVersionId() == null) {
+                repository.flush();
+                formInvoiceRepository.findTopBySystemAndDocumentTypeAndStatusOrderByUpdatedAtDesc(
+                                1, TemplateDocumentType.ERROR_NOTICE, 1)
+                        .ifPresent(form -> {
+                            if (form.getTemplateVersionId() != null) {
+                                existing.setTemplateVersionId(form.getTemplateVersionId());
+                            }
+                        });
+            }
             return repository.save(existing);
         });
     }

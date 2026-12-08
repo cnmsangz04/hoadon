@@ -93,6 +93,7 @@ export default {
             { titleKey: 'aiKnowledgeDocuments', icon: 'fas fa-file-alt', to: '/administrator/ai/knowledge' },
             { titleKey: 'aiKnowledgeTest', icon: 'fas fa-flask', to: '/administrator/ai/knowledge/test' },
             { titleKey: 'aiKnowledgeCategories', icon: 'fas fa-tags', to: '/administrator/ai/knowledge/categories' },
+            { titleKey: 'aiSettings', icon: 'fas fa-sliders-h', to: '/administrator/ai/settings' },
           ],
         },
         { titleKey: 'telegram', icon: 'fas fa-paper-plane', to: '/administrator/telegram/config' },

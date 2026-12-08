@@ -1,6 +1,6 @@
 ﻿<template>
   <div class="container py-3">
-    <div class="page-header d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header page-header d-flex align-items-center justify-content-between mb-3">
       <div>
         <h3 class="page-title mb-0">{{ pageTitle }}</h3>
         <p class="page-subtitle text-muted mb-0">Thiết lập thông tin mẫu hóa đơn và ký hiệu phát hành</p>

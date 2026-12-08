@@ -1,7 +1,7 @@
 ﻿<template>
   <div class="container-fluid py-3 sales-invoices">
     <!-- Tiêu đề và thao tác -->
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div class="d-flex align-items-center">
         <h4 class="mb-0 font-weight-bold">{{ listTitle }}</h4>
       </div>

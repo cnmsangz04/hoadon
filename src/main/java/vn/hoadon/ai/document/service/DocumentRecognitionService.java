@@ -44,7 +44,7 @@ public class DocumentRecognitionService {
     }
 
     public DocumentRecognitionDtos.RecognitionResponse recognize(long companyId, int category, MultipartFile file) {
-        if (!properties.isEnabled()) {
+        if (!ocrService.isEnabled()) {
             throw new DocumentRecognitionException("document_recognition_disabled",
                     "Chức năng nhận diện chứng từ đang tắt");
         }

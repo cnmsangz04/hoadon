@@ -27,7 +27,11 @@ import java.util.*;
 @Service
 public class InvoiceTemplateService {
     public record Details(InvoiceTemplateEntity template, InvoiceTemplateDraftEntity draft, List<InvoiceTemplateVersionEntity> versions) { }
-    public record InvoiceType(Integer category, Integer stockIssueType) { }
+    public record InvoiceType(Integer category, Integer stockIssueType, Integer documentType) {
+        public InvoiceType(Integer category, Integer stockIssueType) {
+            this(category, stockIssueType, TemplateDocumentType.INVOICE);
+        }
+    }
     private final InvoiceTemplateRepository templates;
     private final InvoiceTemplateDraftRepository drafts;
     private final InvoiceTemplateVersionRepository versions;
@@ -82,7 +86,7 @@ public class InvoiceTemplateService {
         this.storageCleanup = storageCleanup.getIfAvailable();
     }
 
-    public Page<InvoiceTemplateEntity> list(TemplateAccess access, String scope, String q, Integer category, int page, int size) {
+    public Page<InvoiceTemplateEntity> list(TemplateAccess access, String scope, String q, Integer category, Integer documentType, int page, int size) {
         Specification<InvoiceTemplateEntity> filter = (root, query, cb) -> {
             jakarta.persistence.criteria.Predicate owner;
             if ("SYSTEM".equals(scope)) {
@@ -101,10 +105,19 @@ public class InvoiceTemplateService {
                     activeFormLink(root, query, cb, access, "SYSTEM".equals(scope))
             );
             if (category != null) predicate = cb.and(predicate, cb.equal(root.get("category"), category));
+            if (!"SYSTEM".equals(scope)) {
+                predicate = cb.and(predicate, cb.equal(root.get("documentType"), TemplateDocumentType.INVOICE));
+            } else if (documentType != null) {
+                predicate = cb.and(predicate, cb.equal(root.get("documentType"), documentType));
+            }
             if (q != null && !q.isBlank()) predicate = cb.and(predicate, cb.like(cb.lower(root.get("name")), "%" + q.trim().toLowerCase(Locale.ROOT).replace("%", "\\%").replace("_", "\\_") + "%", '\\'));
             return predicate;
         };
         return templates.findAll(filter, PageRequest.of(Math.max(0, page - 1), Math.clamp(size, 1, 100), Sort.by(Sort.Direction.DESC, "updatedAt", "id")));
+    }
+
+    public Page<InvoiceTemplateEntity> list(TemplateAccess access, String scope, String q, Integer category, int page, int size) {
+        return list(access, scope, q, category, null, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +128,7 @@ public class InvoiceTemplateService {
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
-        return new InvoiceType(template.getCategory(), stockIssueType);
+        return new InvoiceType(template.getCategory(), stockIssueType, template.getDocumentType());
     }
 
     private jakarta.persistence.criteria.Predicate activeFormLink(
@@ -231,16 +244,26 @@ public class InvoiceTemplateService {
 
     @Transactional
     public Details create(String name, int category, Long sourceVersionId, boolean system, String key, TemplateAccess access, JsonNode initialLayout) {
-        return create(name, category, null, sourceVersionId, system, key, access, initialLayout);
+        return create(name, category, null, TemplateDocumentType.INVOICE, sourceVersionId, system, key, access, initialLayout);
     }
 
     @Transactional
     public Details create(String name, int category, Integer stockIssueType, Long sourceVersionId,
                           boolean system, String key, TemplateAccess access, JsonNode initialLayout) {
+        return create(name, category, stockIssueType, TemplateDocumentType.INVOICE, sourceVersionId, system, key, access, initialLayout);
+    }
+
+    @Transactional
+    public Details create(String name, Integer category, Integer stockIssueType, Integer documentType, Long sourceVersionId,
+                          boolean system, String key, TemplateAccess access, JsonNode initialLayout) {
         if (system) access.requireSystemManager(); else access.requireCompany();
-        validateName(name, category);
+        int type = TemplateDocumentType.require(documentType);
+        if (type != TemplateDocumentType.INVOICE && !system) {
+            throw TemplateException.missing();
+        }
+        validateName(name, category, type);
         String requestKey = commandKey(access, "CREATE", key);
-        String requestHash = DocumentStorage.sha256(assets.json(Arrays.asList(name, category, stockIssueType, sourceVersionId, system, initialLayout)));
+        String requestHash = DocumentStorage.sha256(assets.json(Arrays.asList(name, category, stockIssueType, type, sourceVersionId, system, initialLayout)));
         var previous = audit.findByRequestKey(requestKey);
         if (previous.isPresent()) {
             verifyRequest(previous.get(), requestHash);
@@ -249,11 +272,14 @@ public class InvoiceTemplateService {
         InvoiceTemplateVersionEntity source = sourceVersionId == null ? null : requireVersion(sourceVersionId, access);
         if (source != null) {
             var parent = require(source.getTemplateId(), access, false);
-            if (parent.getCategory() != category || !"ACTIVE".equals(parent.getState())) throw TemplateException.invalid("TEMPLATE_INCOMPATIBLE", "Mẫu nguồn không phù hợp hoặc đã ngừng sử dụng");
+            if (!Objects.equals(parent.getCategory(), category) || !Objects.equals(parent.getDocumentType(), type)
+                    || !"ACTIVE".equals(parent.getState())) throw TemplateException.invalid("TEMPLATE_INCOMPATIBLE", "Mẫu nguồn không phù hợp hoặc đã ngừng sử dụng");
         } else if (initialLayout == null) {
             throw TemplateException.invalid("LAYOUT_REQUIRED", "Phải tải file JSON bố cục trước khi tạo mẫu");
         } else {
             initialLayout = normalizeCatalogVersion(initialLayout);
+            if (initialLayout.path("documentType").asInt(TemplateDocumentType.INVOICE) != type)
+                throw TemplateException.invalid("TEMPLATE_DOCUMENT_TYPE_MISMATCH", "Loại chứng từ của JSON không khớp mẫu");
             compiler.validate(initialLayout, false, category, stockIssueType);
         }
         var template = new InvoiceTemplateEntity();
@@ -261,6 +287,7 @@ public class InvoiceTemplateService {
         template.setCompanyId(system ? null : access.companyId());
         template.setName(name.trim());
         template.setCategory(category);
+        template.setDocumentType(type);
         template.setState("ACTIVE");
         template.setSourceVersionId(sourceVersionId);
         template.setCreatedBy(access.actorId());
@@ -302,13 +329,20 @@ public class InvoiceTemplateService {
     @Transactional
     public Details clonePublished(String name, int category, Long sourceVersionId,
                                   boolean system, String key, TemplateAccess access) {
+        return clonePublished(name, category, TemplateDocumentType.INVOICE, sourceVersionId, system, key, access);
+    }
+
+    @Transactional
+    public Details clonePublished(String name, Integer category, Integer documentType, Long sourceVersionId,
+                                  boolean system, String key, TemplateAccess access) {
         if (sourceVersionId == null) throw TemplateException.invalid("TEMPLATE_SOURCE_REQUIRED", "Thiếu phiên bản mẫu nguồn");
-        var details = create(name, category, sourceVersionId, system, key, access, null);
+        var details = create(name, category, null, documentType, sourceVersionId, system, key, access, null);
         if (!details.versions().isEmpty()) return details;
 
         var source = requireVersion(sourceVersionId, access);
         var sourceTemplate = require(source.getTemplateId(), access, false);
-        if (!"ACTIVE".equals(sourceTemplate.getState()) || sourceTemplate.getCategory() != category) {
+        if (!"ACTIVE".equals(sourceTemplate.getState()) || !Objects.equals(sourceTemplate.getCategory(), category)
+                || !Objects.equals(sourceTemplate.getDocumentType(), documentType)) {
             throw TemplateException.invalid("TEMPLATE_INCOMPATIBLE", "Mẫu nguồn không phù hợp hoặc đã ngừng sử dụng");
         }
         var version = copyPublishedVersion(details.template(), source, access.actorId());
@@ -344,7 +378,9 @@ public class InvoiceTemplateService {
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
-        compiler.validate(layout, publishing, template.getCategory(), stockIssueType);
+        if (layout.path("documentType").asInt(TemplateDocumentType.INVOICE) != TemplateDocumentType.require(template.getDocumentType()))
+            throw TemplateException.invalid("TEMPLATE_DOCUMENT_TYPE_MISMATCH", "Loại chứng từ của JSON không khớp mẫu");
+        compiler.validate(layout, publishing, template.getDocumentType() == TemplateDocumentType.INVOICE ? template.getCategory() : null, stockIssueType);
     }
 
     private InvoiceTemplateDraftEntity saveDraft(InvoiceTemplateEntity template, InvoiceTemplateDraftEntity draft, JsonNode layout, TemplateAccess access) {
@@ -404,6 +440,12 @@ public class InvoiceTemplateService {
     public String designerFontCss() { return renders.designerFontCss(); }
 
     private String sampleXml(InvoiceTemplateEntity template, int rows) {
+        if (Objects.equals(template.getDocumentType(), TemplateDocumentType.ERROR_NOTICE)) {
+            return fixtures.sampleErrorNotice(rows);
+        }
+        if (Objects.equals(template.getDocumentType(), TemplateDocumentType.REGISTER_INVOICE)) {
+            return fixtures.sampleRegisterInvoice();
+        }
         FormInvoiceEntity form = forms.findByTemplateId(template.getId()).stream().findFirst().orElseGet(() -> {
             FormInvoiceEntity fallback = new FormInvoiceEntity();
             fallback.setCategory(template.getCategory());
@@ -627,7 +669,9 @@ public class InvoiceTemplateService {
         var version = new InvoiceTemplateVersionEntity();
         version.setTemplateId(template.getId());
         version.setVersionNo(versions.findTopByTemplateIdOrderByVersionNoDesc(template.getId()).map(v -> v.getVersionNo() + 1).orElse(1));
-        version.setCapabilitiesJson(assets.json(List.of("SINGLE_RATE", "MULTI_RATE")));
+        version.setCapabilitiesJson(assets.json(template.getDocumentType() == TemplateDocumentType.ERROR_NOTICE
+                ? List.of("ERROR_NOTICE") : template.getDocumentType() == TemplateDocumentType.REGISTER_INVOICE
+                ? List.of("REGISTER_INVOICE") : List.of("SINGLE_RATE", "MULTI_RATE")));
         version.setSourceContent(draft.getSourceContent());
         version.setManifestJson(draft.getManifestJson());
         version.setSchemaVersion(draft.getSchemaVersion());
@@ -691,7 +735,13 @@ public class InvoiceTemplateService {
     public static String hash(String source, String manifest) { return DocumentStorage.sha256(source + "\n" + manifest); }
     private static LocalDateTime now() { return LocalDateTime.now(ZoneOffset.UTC); }
     private static void checkRevision(InvoiceTemplateDraftEntity draft, long expected) { if (!Objects.equals(draft.getLockVersion(), expected)) throw TemplateException.conflict("Bản nháp đã được người khác cập nhật; vui lòng tải lại"); }
-    private static void validateName(String name, int category) { if (name == null || name.isBlank() || name.length() > 255 || !Set.of(1, 2, 6).contains(category)) throw TemplateException.invalid("INVALID_TEMPLATE", "Tên mẫu hoặc loại hóa đơn không hợp lệ"); }
+    private static void validateName(String name, Integer category, int documentType) {
+        if (name == null || name.isBlank() || name.length() > 255
+                || (documentType == TemplateDocumentType.INVOICE && (category == null || !Set.of(1, 2, 6).contains(category)))
+                || ((documentType == TemplateDocumentType.ERROR_NOTICE || documentType == TemplateDocumentType.REGISTER_INVOICE) && category != null)) {
+            throw TemplateException.invalid("INVALID_TEMPLATE", "Tên mẫu hoặc loại chứng từ không hợp lệ");
+        }
+    }
     private static String commandKey(TemplateAccess access, String action, String key) {
         if (key == null || key.isBlank() || key.length() > 128) throw TemplateException.invalid("IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key hợp lệ");
         return DocumentStorage.sha256(access.companyId() + ":" + access.actorId() + ":" + action + ":" + key);

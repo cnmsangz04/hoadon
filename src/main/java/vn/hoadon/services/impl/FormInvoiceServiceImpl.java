@@ -18,12 +18,14 @@ import vn.hoadon.entity.InvoiceNumberEntity;
 import vn.hoadon.repositories.FormInvoiceRepository;
 import vn.hoadon.repositories.InvoiceNumberRepository;
 import vn.hoadon.services.FormInvoiceService;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 
 @Service
 public class FormInvoiceServiceImpl implements FormInvoiceService {
@@ -55,6 +57,11 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
 
     @Override
     public Page<FormInvoiceEntity> pageByCompanySystemWithFilters(Long companyId, Integer system, String q, Integer category, Integer type, Integer status, Pageable pageable) {
+        return pageByCompanySystemWithFilters(companyId, system, q, category, type, status, null, pageable);
+    }
+
+    @Override
+    public Page<FormInvoiceEntity> pageByCompanySystemWithFilters(Long companyId, Integer system, String q, Integer category, Integer type, Integer status, Integer documentType, Pageable pageable) {
         Specification<FormInvoiceEntity> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             
@@ -72,6 +79,9 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (documentType != null) {
+                predicates.add(cb.equal(root.get("documentType"), documentType));
             }
             if (q != null && !q.isBlank()) {
                 String kw = "%" + q.toLowerCase() + "%";
@@ -111,7 +121,14 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         validateSystemScope(form);
         if (Integer.valueOf(1).equals(form.getSystem())) form.setCompanyId(null);
         if (form.getStatus() == null) form.setStatus(0);
-        if (!Integer.valueOf(6).equals(form.getCategory())) form.setStockIssueType(null);
+        if (!TemplateDocumentType.isErrorNotice(form.getDocumentType()) && !Integer.valueOf(6).equals(form.getCategory())) form.setStockIssueType(null);
+        if (TemplateDocumentType.isErrorNotice(form.getDocumentType())) {
+            form.setCompanyId(null);
+            form.setCategory(null);
+            form.setType(null);
+            form.setStockIssueType(null);
+            form.setHaveCode(null);
+        }
         lockCompany(form);
         validate(form);
         form.setCreatedAt(LocalDateTime.now());
@@ -140,6 +157,7 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         if (patch.getCompanyId() != null && !patch.getCompanyId().equals(current.getCompanyId())) throw new IllegalArgumentException("Không được chuyển mẫu sang công ty khác");
         validateSystemScope(current);
         if (Integer.valueOf(1).equals(current.getSystem())) current.setCompanyId(null);
+        if (patch.getDocumentType() != null && !Objects.equals(patch.getDocumentType(), current.getDocumentType())) throw new IllegalArgumentException("Không được thay đổi loại chứng từ");
         boolean fiscalChanged = changed(patch.getFormCode(), current.getFormCode()) || changed(patch.getSerial(), current.getSerial())
                 || changed(patch.getCategory(), current.getCategory()) || changed(patch.getType(), current.getType()) || changed(patch.getHaveCode(), current.getHaveCode()) || changed(patch.getStockIssueType(), current.getStockIssueType());
         if (fiscalChanged && invoices.existsByFormId(Math.toIntExact(id))) throw new IllegalArgumentException("Mẫu đã được sử dụng; không được sửa ký hiệu hoặc cấu hình phát hành");
@@ -151,7 +169,13 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         if (patch.getStatus() != null) current.setStatus(patch.getStatus());
         if (patch.getHaveCode() != null) current.setHaveCode(patch.getHaveCode());
         if (patch.getStockIssueType() != null) current.setStockIssueType(patch.getStockIssueType());
-        if (!Integer.valueOf(6).equals(current.getCategory())) current.setStockIssueType(null);
+        if (TemplateDocumentType.isErrorNotice(current.getDocumentType())) {
+            current.setCompanyId(null);
+            current.setCategory(null);
+            current.setType(null);
+            current.setStockIssueType(null);
+            current.setHaveCode(null);
+        } else if (!Integer.valueOf(6).equals(current.getCategory())) current.setStockIssueType(null);
         current.setUpdatedAt(LocalDateTime.now());
         boolean deactivating = !fiscalChanged && Integer.valueOf(0).equals(patch.getStatus());
         if (!deactivating) validate(current);
@@ -174,6 +198,33 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
     private void validate(FormInvoiceEntity form) {
         if (form.getName() == null || form.getName().isBlank() || form.getName().length() > 255) throw new IllegalArgumentException("Tên mẫu không hợp lệ");
         if (!java.util.Set.of(0, 1).contains(form.getStatus())) throw new IllegalArgumentException("Trạng thái mẫu không hợp lệ");
+        int documentType = TemplateDocumentType.require(form.getDocumentType());
+        if (documentType == TemplateDocumentType.REGISTER_INVOICE) {
+            if (!Integer.valueOf(1).equals(form.getSystem()) || form.getCompanyId() != null
+                    || form.getCategory() != null || form.getType() != null || form.getStockIssueType() != null
+                    || form.getHaveCode() != null || form.getSerial() != null
+                    || !"01/ĐKTĐ-HĐĐT".equals(form.getFormCode())) {
+                throw new IllegalArgumentException("Mẫu tờ khai chỉ dùng cho hệ thống");
+            }
+            if (Integer.valueOf(1).equals(form.getStatus()) && form.getTemplateVersionId() == null) {
+                throw new IllegalArgumentException("Mẫu tờ khai chưa có phiên bản thiết kế hợp lệ");
+            }
+            return;
+        }
+        if (documentType == TemplateDocumentType.ERROR_NOTICE) {
+            if (!Integer.valueOf(1).equals(form.getSystem()) || form.getCompanyId() != null
+                    || form.getCategory() != null || form.getType() != null
+                    || form.getStockIssueType() != null || form.getHaveCode() != null) {
+                throw new IllegalArgumentException("Mẫu thông báo sai sót chỉ dùng cho hệ thống");
+            }
+            if (!"04/SS-HĐĐT".equals(form.getFormCode()) || form.getSerial() != null) {
+                throw new IllegalArgumentException("Mã mẫu thông báo sai sót không hợp lệ");
+            }
+            if (Integer.valueOf(1).equals(form.getStatus()) && form.getTemplateVersionId() == null) {
+                throw new IllegalArgumentException("Mẫu thông báo sai sót chưa có phiên bản thiết kế hợp lệ");
+            }
+            return;
+        }
         boolean validTaxType = form.getCategory() != null && form.getType() != null
                 && (form.getCategory() == 2
                     ? form.getType() == -1
@@ -206,6 +257,11 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
     private static boolean contains(List<String> values, String value) { return values != null && values.contains(value); }
 
     private void synchronizeActivation(FormInvoiceEntity form, boolean wasActive) {
+        if (TemplateDocumentType.isErrorNotice(form.getDocumentType())
+                || TemplateDocumentType.isRegisterInvoice(form.getDocumentType())) {
+            if (Integer.valueOf(1).equals(form.getStatus())) repo.deactivateSystemDocumentType(form.getDocumentType(), form.getId());
+            return;
+        }
         if (!Integer.valueOf(0).equals(form.getSystem())) return;
         boolean active = Integer.valueOf(1).equals(form.getStatus());
         if (active) {

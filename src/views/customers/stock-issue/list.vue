@@ -1,8 +1,10 @@
 <template>
   <div class="container-fluid py-3 stock-issue-list">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-      <h4 class="mb-0 font-weight-bold">{{ pageTitle }}</h4>
-      <div>
+    <div class="page-list-header stock-issue-header d-flex align-items-center justify-content-between mb-3">
+      <h4 class="stock-issue-page-title mb-0 font-weight-bold" :title="pageTitle">
+        {{ pageTitle }}
+      </h4>
+      <div class="stock-issue-actions d-flex align-items-center justify-content-end">
         <b-dropdown
           size="sm"
           variant="primary"

@@ -1,5 +1,5 @@
 <template>
-  <section class="invoice-ai-tools">
+  <section v-if="canRender" class="invoice-ai-tools">
     <div ref="entry" class="ai-entry" :class="{ 'is-disabled': busy || locked }"
          @dragover.prevent @drop.prevent="fileDropped">
       <svg class="entry-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -10,7 +10,7 @@
              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
              :disabled="busy || locked" aria-label="Chọn ảnh hoặc PDF chứng từ" @change="fileSelected" />
       <textarea v-if="!file" ref="commandInput" :value="command" rows="1" maxlength="2000"
-                class="entry-input" :disabled="busy || locked" :readonly="!showAssistant"
+                class="entry-input" :disabled="busy || locked" :readonly="!assistantAvailable"
                 :style="{ paddingRight: actionsWidth + 'px' }"
                 :placeholder="promptPlaceholder"
                 aria-label="Yêu cầu hỗ trợ nhập liệu"
@@ -29,7 +29,7 @@
       <div ref="actions" class="entry-actions">
         <button v-if="command && !file" type="button" class="clear-command" :disabled="busy || locked"
                 aria-label="Xóa yêu cầu" @click="clearCommand"><i class="fas fa-times" aria-hidden="true"></i></button>
-        <button type="button" class="attach-button" :disabled="busy || locked"
+        <button v-if="documentAvailable" type="button" class="attach-button" :disabled="busy || locked"
                 title="Nhận diện chứng từ · JPG, PNG, PDF · Tối đa 10 MB" aria-label="Tải chứng từ để nhận diện nội bộ"
                 @click="$refs.uploadInput.click()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -39,9 +39,9 @@
           <span>Chứng từ</span>
         </button>
         <button type="button" class="process-button" :disabled="!canProcess"
-                :aria-label="file || !showAssistant ? 'Nhận diện chứng từ' : 'Tạo đề xuất bằng AI'" @click="process">
+                :aria-label="file || !assistantAvailable ? 'Nhận diện chứng từ' : 'Tạo đề xuất bằng AI'" @click="process">
           <b-spinner v-if="busy" small />
-          <span>{{ busy ? 'Đang xử lý' : file || !showAssistant ? 'Nhận diện' : 'Tạo bằng AI' }}</span>
+          <span>{{ busy ? 'Đang xử lý' : file || !assistantAvailable ? 'Nhận diện' : 'Tạo bằng AI' }}</span>
           <kbd v-if="!busy" aria-hidden="true">↵</kbd>
         </button>
       </div>
@@ -49,7 +49,7 @@
     <p v-if="error" class="entry-error" role="alert">{{ error }}</p>
     <DocumentRecognition ref="document" :category="category" embedded
                          @control-state="documentState = $event" @applied="applied('document-applied', $event)" />
-    <AiInvoiceAssistant v-if="showAssistant" ref="assistant" :invoice-id="invoiceId" :form-id="formId"
+    <AiInvoiceAssistant v-if="assistantAvailable" ref="assistant" :invoice-id="invoiceId" :form-id="formId"
                         :category="category" :snapshot="snapshot" :apply-locally="category === 6" embedded
                         @control-state="assistantState = $event" @applied="applied('assistant-applied', $event)" />
   </section>
@@ -67,7 +67,7 @@ export default {
     invoiceId: { type: Number, default: null },
     formId: { type: Number, default: null },
     snapshot: { type: Object, required: true },
-    showAssistant: { type: Boolean, default: false }
+    showAssistant: { type: Boolean, default: true }
   },
   data () {
     return {
@@ -76,6 +76,7 @@ export default {
       error: '',
       actionsWidth: 220,
       submitting: false,
+      aiState: null,
       documentState: { busy: false },
       assistantState: { busy: false, locked: false }
     }
@@ -83,9 +84,16 @@ export default {
   computed: {
     busy () { return this.submitting || this.documentState.busy || this.assistantState.busy },
     locked () { return this.assistantState.locked },
-    canProcess () { return !this.busy && !this.locked && (!!this.file || this.showAssistant && !!this.command.trim()) },
+    assistantAvailable () {
+      return this.showAssistant && this.aiState?.enabled === true && this.aiState?.configured === true && this.aiState?.features?.['invoice-assistant'] === true
+    },
+    documentAvailable () {
+      return this.aiState?.enabled === true && this.aiState?.configured === true && this.aiState?.features?.['document-recognition'] === true
+    },
+    canRender () { return this.assistantAvailable || this.documentAvailable },
+    canProcess () { return !this.busy && !this.locked && (!!this.file && this.documentAvailable || this.assistantAvailable && !!this.command.trim()) },
     promptPlaceholder () {
-      if (!this.showAssistant) return 'Chọn ảnh hoặc PDF để nhận diện chứng từ…'
+      if (!this.assistantAvailable) return 'Chọn ảnh hoặc PDF để nhận diện chứng từ…'
       return this.category === 6 ? 'Mô tả phiếu xuất kho cần lập…' : 'Mô tả hóa đơn cần lập…'
     }
   },
@@ -101,26 +109,37 @@ export default {
     }
   },
   mounted () {
-    this.resizeInput()
-    if (typeof ResizeObserver !== 'undefined') {
-      this._entryObserver = new ResizeObserver(entries => {
-        const width = entries[0].contentRect.width
-        if (width !== this._entryWidth) {
-          this._entryWidth = width
-          this.resizeInput()
-        }
-      })
-      this._entryObserver.observe(this.$refs.entry)
-      this._entryObserver.observe(this.$refs.actions)
-    } else {
-      window.addEventListener('resize', this.resizeInput)
-    }
-  },
-  beforeDestroy () {
-    this._entryObserver?.disconnect()
-    window.removeEventListener('resize', this.resizeInput)
+    this.loadAiState()
   },
   methods: {
+    async loadAiState () {
+      try {
+        const { data } = await axios.get('/ai/status', { meta: { suppressGlobalErrorToast: true } })
+        this.aiState = data || {}
+      } catch (error) {
+        this.aiState = { enabled: false, configured: false, features: {} }
+      }
+      this.$nextTick(() => {
+        if (this.canRender) this.setupEntryObserver()
+      })
+    },
+    setupEntryObserver () {
+      this.resizeInput()
+      if (!this.$refs.entry || !this.$refs.actions) return
+      if (typeof ResizeObserver !== 'undefined') {
+        this._entryObserver = new ResizeObserver(entries => {
+          const width = entries[0].contentRect.width
+          if (width !== this._entryWidth) {
+            this._entryWidth = width
+            this.resizeInput()
+          }
+        })
+        this._entryObserver.observe(this.$refs.entry)
+        this._entryObserver.observe(this.$refs.actions)
+      } else {
+        window.addEventListener('resize', this.resizeInput)
+      }
+    },
     updateCommand (event) {
       this.command = event.target.value
     },
@@ -214,6 +233,10 @@ export default {
         this.$refs.assistant.resetPreview()
       }
     }
+  },
+  beforeDestroy () {
+    this._entryObserver?.disconnect()
+    window.removeEventListener('resize', this.resizeInput)
   }
 }
 </script>

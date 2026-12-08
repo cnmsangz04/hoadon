@@ -12,7 +12,6 @@
         :category="6"
         :form-id="Number(prepare.formId)"
         :snapshot="aiSnapshot"
-        :show-assistant="true"
         @document-applied="applyAiSuggestion"
         @assistant-applied="applyAiSuggestion"
       />

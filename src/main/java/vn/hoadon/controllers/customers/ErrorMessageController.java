@@ -2,7 +2,6 @@ package vn.hoadon.controllers.customers;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.springframework.data.domain.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -12,9 +11,8 @@ import vn.hoadon.dto.errormessage.ErrorMessageUpsertRequest;
 import vn.hoadon.entity.*;
 import vn.hoadon.repositories.*;
 import vn.hoadon.services.ErrorMessageService;
-import vn.hoadon.util.ErrorMessageXsltRenderer;
+import vn.hoadon.invoice.template.service.ErrorMessageDocumentService;
 
-import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.*;
@@ -30,19 +28,22 @@ public class ErrorMessageController extends BaseController {
     private final HashInvoiceRepository hashInvoiceRepository;
     private final HistoryRepository historyRepository;
     private final ObjectMapper mapper = new ObjectMapper();
+    private final ErrorMessageDocumentService documents;
 
     public ErrorMessageController(ErrorMessageService service,
                                   InvoiceRepository invoiceRepository,
                                   FormInvoiceRepository formInvoiceRepository,
                                   CompanyRepository companyRepository,
                                   HashInvoiceRepository hashInvoiceRepository,
-                                  HistoryRepository historyRepository) {
+                                  HistoryRepository historyRepository,
+                                  ErrorMessageDocumentService documents) {
         this.service = service;
         this.invoiceRepository = invoiceRepository;
         this.formInvoiceRepository = formInvoiceRepository;
         this.companyRepository = companyRepository;
         this.hashInvoiceRepository = hashInvoiceRepository;
         this.historyRepository = historyRepository;
+        this.documents = documents;
     }
 
     @GetMapping("/prefill")
@@ -185,9 +186,7 @@ public class ErrorMessageController extends BaseController {
         permission("invoice-list");
         ErrorMessageEntity entity = service.findByIdAndCompany(id, requireCompanyId()).orElse(null);
         if (entity == null) return ResponseEntity.notFound().build();
-        String xml = service.getXmlForDownload(id).orElse("");
-        boolean signed = entity.getSignedXml() != null && !entity.getSignedXml().isBlank();
-        return ResponseEntity.ok(ErrorMessageXsltRenderer.render(xml, signed));
+        return ResponseEntity.ok(documents.html(requireCompanyId(), id));
     }
 
     @GetMapping(value = "/{id}/download-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
@@ -195,9 +194,7 @@ public class ErrorMessageController extends BaseController {
         permission("invoice-list");
         ErrorMessageEntity entity = service.findByIdAndCompany(id, requireCompanyId()).orElse(null);
         if (entity == null) return ResponseEntity.notFound().build();
-        String xml = service.getXmlForDownload(id).orElse("");
-        boolean signed = entity.getSignedXml() != null && !entity.getSignedXml().isBlank();
-        byte[] pdf = renderPdf(ErrorMessageXsltRenderer.render(xml, signed));
+        byte[] pdf = documents.pdf(requireCompanyId(), id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=thong-bao-sai-sot-" + id + ".pdf")
                 .body(pdf);
@@ -365,18 +362,6 @@ public class ErrorMessageController extends BaseController {
         res.put("prev_page_url", currentPage > 1 ? currentPage - 1 : null);
         res.put("next_page_url", currentPage < lastPage ? currentPage + 1 : null);
         return res;
-    }
-
-    private byte[] renderPdf(String html) {
-        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            PdfRendererBuilder builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html, null);
-            builder.toStream(out);
-            builder.run();
-            return out.toByteArray();
-        } catch (Exception e) {
-            throw new IllegalStateException("Không thể tạo PDF", e);
-        }
     }
 
     private String createHash(Long companyId) {
