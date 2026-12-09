@@ -812,3 +812,40 @@ export default {
   },
 }
 </script>
+
+<style>
+.stock-issue-header {
+  flex-wrap: nowrap !important;
+}
+
+.stock-issue-page-title {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stock-issue-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap !important;
+  white-space: nowrap;
+}
+
+@media (max-width: 991.98px) {
+  .stock-issue-header {
+    flex-wrap: wrap !important;
+  }
+
+  .stock-issue-page-title,
+  .stock-issue-actions {
+    flex-basis: 100% !important;
+  }
+
+  .stock-issue-actions {
+    justify-content: flex-start !important;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+}
+</style>

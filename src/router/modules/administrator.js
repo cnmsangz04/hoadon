@@ -90,8 +90,8 @@
     {
       path: "ai/knowledge/test",
       name: "admin-ai-knowledge-test",
-      component: () => import("../../views/administrators/ai/knowledge-test.vue"),
-      meta: { requiresAdmin: true, title: "Kiểm thử AI" },
+      redirect: { name: "admin-ai-knowledge" },
+      meta: { requiresAdmin: true, title: "Kiểm tra tài liệu" },
     },
     {
       path: "ai/knowledge/categories",
@@ -125,13 +125,6 @@
       component: () =>
         import("../../views/settings/sessions/list.vue"),
       meta: { requiresAdmin: true, title: "Phiên đăng nhập" },
-    },
-    {
-      path: "database",
-      name: "admin-database",
-      component: () =>
-        import("../../views/administrators/database/index.vue"),
-      meta: { requiresAdmin: true, title: "Dữ liệu database" },
     },
     {
       path: "form-invoice/designer",

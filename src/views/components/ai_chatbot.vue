@@ -123,7 +123,7 @@ export default {
     async loadStatus () {
       try {
         const { data } = await axios.get('/ai/status', { meta: { suppressGlobalErrorToast: true } })
-        this.available = data?.enabled === true && data?.configured === true && data?.features?.chatbot === true
+        this.available = data?.enabled === true && data?.configured === true
       } catch (e) {
         this.available = false
       }

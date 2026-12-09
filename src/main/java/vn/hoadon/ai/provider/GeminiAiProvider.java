@@ -7,10 +7,12 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import vn.hoadon.ai.config.AiProperties;
 import vn.hoadon.ai.model.AiFunctionCall;
 import vn.hoadon.ai.model.AiFunctionDefinition;
 import vn.hoadon.ai.model.AiUsage;
+import vn.hoadon.ai.service.AiProviderConfigService;
 
 import java.io.IOException;
 import java.net.URI;
@@ -33,11 +35,15 @@ public class GeminiAiProvider implements AiProvider {
     private final AiProperties properties;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
+    private final AiProviderConfigService configService;
 
-    public GeminiAiProvider(AiProperties properties, HttpClient aiHttpClient, ObjectMapper objectMapper) {
+    @Autowired
+    public GeminiAiProvider(AiProperties properties, HttpClient aiHttpClient, ObjectMapper objectMapper,
+                            AiProviderConfigService configService) {
         this.properties = properties;
         this.httpClient = aiHttpClient;
         this.objectMapper = objectMapper;
+        this.configService = configService;
     }
 
     @Override
@@ -47,7 +53,7 @@ public class GeminiAiProvider implements AiProvider {
 
     @Override
     public boolean isConfigured() {
-        return StringUtils.hasText(properties.getGemini().getApiKey());
+        return StringUtils.hasText(apiKey());
     }
 
     @Override
@@ -58,12 +64,12 @@ public class GeminiAiProvider implements AiProvider {
             HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
             return handleResponse(response, request);
         } catch (HttpTimeoutException ex) {
-            throw new AiProviderException("AI_TIMEOUT", "Gemini request timed out", true, 0, ex);
+            throw new AiProviderException("AI_TIMEOUT", "Gemini request timed out", ex);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new AiProviderException("AI_INTERRUPTED", "Gemini request was interrupted", false, 0, ex);
+            throw new AiProviderException("AI_INTERRUPTED", "Gemini request was interrupted", ex);
         } catch (IOException ex) {
-            throw new AiProviderException("AI_UNAVAILABLE", "Cannot connect to Gemini", true, 0, ex);
+            throw new AiProviderException("AI_UNAVAILABLE", "Cannot connect to Gemini", ex);
         }
     }
 
@@ -72,14 +78,14 @@ public class GeminiAiProvider implements AiProvider {
         try {
             json = objectMapper.writeValueAsString(createRequestBody(request));
         } catch (JsonProcessingException ex) {
-            throw new AiProviderException("AI_INVALID_REQUEST", "Cannot serialize Gemini request", false, 0, ex);
+            throw new AiProviderException("AI_INVALID_REQUEST", "Cannot serialize Gemini request", ex);
         }
 
         return HttpRequest.newBuilder(endpoint())
                 .timeout(Duration.ofSeconds(Math.max(1, properties.getGemini().getRequestTimeoutSeconds())))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
-                .header("x-goog-api-key", properties.getGemini().getApiKey())
+                .header("x-goog-api-key", apiKey())
                 .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
                 .build();
     }
@@ -130,11 +136,11 @@ public class GeminiAiProvider implements AiProvider {
     private AiProviderResponse handleResponse(HttpResponse<String> response, AiProviderRequest request) {
         int status = response.statusCode();
         if (status < 200 || status >= 300) {
-            throw httpError(status, retryAfterMillis(response));
+            throw httpError(status);
         }
         String body = response.body();
         if (body == null || body.isBlank() || body.length() > MAX_RESPONSE_CHARACTERS) {
-            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini returned an invalid response", false);
+            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini returned an invalid response");
         }
 
         try {
@@ -143,7 +149,7 @@ public class GeminiAiProvider implements AiProvider {
             if (!candidates.isArray() || candidates.isEmpty()) {
                 String blockReason = root.path("promptFeedback").path("blockReason").asText();
                 String code = blockReason.isBlank() ? "AI_INVALID_RESPONSE" : "AI_CONTENT_BLOCKED";
-                throw new AiProviderException(code, "Gemini returned no candidate", false);
+                throw new AiProviderException(code, "Gemini returned no candidate");
             }
 
             JsonNode candidate = candidates.get(0);
@@ -155,13 +161,13 @@ public class GeminiAiProvider implements AiProvider {
         } catch (AiProviderException ex) {
             throw ex;
         } catch (JsonProcessingException ex) {
-            throw new AiProviderException("AI_INVALID_RESPONSE", "Cannot parse Gemini response", false, 0, ex);
+            throw new AiProviderException("AI_INVALID_RESPONSE", "Cannot parse Gemini response", ex);
         }
     }
 
     private ParsedContent parseContent(JsonNode parts) {
         if (!parts.isArray()) {
-            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini response has no content", false);
+            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini response has no content");
         }
         StringBuilder text = new StringBuilder();
         List<AiFunctionCall> functionCalls = new ArrayList<>();
@@ -177,7 +183,7 @@ public class GeminiAiProvider implements AiProvider {
             }
         }
         if (text.isEmpty() && functionCalls.isEmpty()) {
-            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini response is empty", false);
+            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini response is empty");
         }
         return new ParsedContent(text.toString(), functionCalls);
     }
@@ -185,11 +191,11 @@ public class GeminiAiProvider implements AiProvider {
     private JsonNode parseStructuredOutput(AiProviderRequest request, String text) throws JsonProcessingException {
         if (request.responseJsonSchema() == null) return null;
         if (text == null || text.isBlank()) {
-            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini structured response is empty", false);
+            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini structured response is empty");
         }
         JsonNode result = objectMapper.readTree(text);
         if (result == null || result.isMissingNode()) {
-            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini structured response is invalid", false);
+            throw new AiProviderException("AI_INVALID_RESPONSE", "Gemini structured response is invalid");
         }
         return result;
     }
@@ -201,49 +207,42 @@ public class GeminiAiProvider implements AiProvider {
         return new AiUsage(input, output, total);
     }
 
-    private AiProviderException httpError(int status, long retryAfterMs) {
+    private AiProviderException httpError(int status) {
         return switch (status) {
-            case 400 -> new AiProviderException("AI_INVALID_REQUEST", "Gemini rejected the request", false);
-            case 401, 403 -> new AiProviderException("AI_UNAUTHORIZED", "Gemini authentication failed", false);
-            case 408 -> new AiProviderException("AI_TIMEOUT", "Gemini request timed out", true, retryAfterMs, null);
-            case 429 -> new AiProviderException("AI_QUOTA_EXHAUSTED", "Gemini quota exhausted", true,
-                    retryAfterMs, null);
-            default -> new AiProviderException("AI_UNAVAILABLE", "Gemini is unavailable", status >= 500,
-                    retryAfterMs, null);
+            case 400 -> new AiProviderException("AI_INVALID_REQUEST", "Gemini rejected the request");
+            case 401, 403 -> new AiProviderException("AI_UNAUTHORIZED", "Gemini authentication failed");
+            case 408 -> new AiProviderException("AI_TIMEOUT", "Gemini request timed out");
+            case 429 -> new AiProviderException("AI_QUOTA_EXHAUSTED", "Gemini quota exhausted");
+            default -> new AiProviderException("AI_UNAVAILABLE", "Gemini is unavailable");
         };
-    }
-
-    private long retryAfterMillis(HttpResponse<?> response) {
-        String value = response.headers().firstValue("Retry-After").orElse("").trim();
-        try {
-            return Math.max(0, Long.parseLong(value) * 1_000);
-        } catch (NumberFormatException ignored) {
-            return 0;
-        }
     }
 
     private URI endpoint() {
         String baseUrl = properties.getGemini().getBaseUrl();
         String model = properties.getGemini().getModel();
         if (!StringUtils.hasText(baseUrl) || !StringUtils.hasText(model) || !MODEL_NAME.matcher(model).matches()) {
-            throw new AiProviderException("AI_INVALID_CONFIGURATION", "Gemini configuration is invalid", false);
+            throw new AiProviderException("AI_INVALID_CONFIGURATION", "Gemini configuration is invalid");
         }
         String normalizedBaseUrl = baseUrl.trim().replaceAll("/+$", "");
         URI endpoint;
         try {
             endpoint = URI.create(normalizedBaseUrl + "/models/" + model + ":generateContent");
         } catch (IllegalArgumentException ex) {
-            throw new AiProviderException("AI_INVALID_CONFIGURATION", "Gemini endpoint is invalid", false, 0, ex);
+            throw new AiProviderException("AI_INVALID_CONFIGURATION", "Gemini endpoint is invalid", ex);
         }
         String scheme = endpoint.getScheme() == null ? "" : endpoint.getScheme().toLowerCase(Locale.ROOT);
         if (!("https".equals(scheme) || "http".equals(scheme))) {
-            throw new AiProviderException("AI_INVALID_CONFIGURATION", "Gemini endpoint scheme is invalid", false);
+            throw new AiProviderException("AI_INVALID_CONFIGURATION", "Gemini endpoint scheme is invalid");
         }
         if ("http".equals(scheme) && !isLoopbackHost(endpoint.getHost())) {
             throw new AiProviderException("AI_INVALID_CONFIGURATION",
-                    "Gemini endpoint must use HTTPS", false);
+                    "Gemini endpoint must use HTTPS");
         }
         return endpoint;
+    }
+
+    private String apiKey() {
+        return configService.apiKey();
     }
 
     private boolean isLoopbackHost(String host) {
@@ -252,7 +251,7 @@ public class GeminiAiProvider implements AiProvider {
 
     private void validateConfiguration() {
         if (!isConfigured()) {
-            throw new AiProviderException("AI_NOT_CONFIGURED", "Gemini API key is missing", false);
+            throw new AiProviderException("AI_NOT_CONFIGURED", "Gemini API key is missing");
         }
     }
 

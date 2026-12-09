@@ -1,4 +1,5 @@
 import toastr from 'toastr'
+import i18n, { translateLegacyText } from '@/i18n'
 
 toastr.options = {
   ...(toastr.options || {}),
@@ -8,11 +9,15 @@ toastr.options = {
 // Set toàn cục để theo dõi các khóa lỗi đang hiển thị
 const shown = new Set()
 
+function localize(value) {
+  return translateLegacyText(value, i18n.locale)
+}
+
 export function toastError(message, key) {
   const k = key || String(message || '')
   if (shown.has(k)) return
   shown.add(k)
-  toastr.error(message, 'Lỗi')
+  toastr.error(localize(message), localize('Lỗi'))
   setTimeout(() => shown.delete(k), 3500)
 }
 
@@ -20,12 +25,12 @@ export function toastWarning(message, key) {
   const k = key || String(message || '')
   if (shown.has(k)) return
   shown.add(k)
-  toastr.warning(message, 'Cảnh báo')
+  toastr.warning(localize(message), localize('Cảnh báo'))
   setTimeout(() => shown.delete(k), 3500)
 }
 
 export function toastSuccess(message) {
-  toastr.success(message, 'Thành công')
+  toastr.success(localize(message), localize('Thành công'))
 }
 
 export function clearToastKeys() {

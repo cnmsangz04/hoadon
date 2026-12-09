@@ -4,7 +4,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "ai.ocr")
 public class OcrProperties {
-    private boolean enabled;
     private String command = "tesseract";
     private String languages = "vie+eng";
     private String tempDirectory = "";
@@ -23,8 +22,6 @@ public class OcrProperties {
     private double lowConfidenceThreshold = 0.75d;
     private int maxItems = 100;
 
-    public boolean isEnabled() { return enabled; }
-    public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public String getCommand() { return command; }
     public void setCommand(String command) { this.command = command; }
     public String getLanguages() { return languages; }

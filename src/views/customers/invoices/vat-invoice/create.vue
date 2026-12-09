@@ -20,20 +20,20 @@
       <b-alert v-if="isProcessingInvoice" show :variant="processingVariant" class="mb-3">
         <div class="font-weight-bold">{{ processingLabel }}</div>
         <div class="small mt-1">
-          Hóa đơn gốc:
-          <b>Số {{ referenceInvoice ? referenceInvoice.no : frmData.reference_id }}</b>
+          {{ $t('vatInvoiceForm.originalInvoice') }}:
+          <b>{{ $t('vatInvoiceForm.number') }} {{ referenceInvoice ? referenceInvoice.no : frmData.reference_id }}</b>
           <span v-if="referenceInvoice && referenceInvoice.formCode">
-            - Mẫu {{ referenceInvoice.formCode }}{{ referenceInvoice.serial || '' }}
+            - {{ $t('vatInvoiceForm.form') }} {{ referenceInvoice.formCode }}{{ referenceInvoice.serial || '' }}
           </span>
           <span v-if="referenceInvoice && referenceInvoice.dateExport">
-            - Ngày {{ referenceInvoice.dateExport }}
+            - {{ $t('vatInvoiceForm.date') }} {{ referenceInvoice.dateExport }}
           </span>
         </div>
       </b-alert>
 
       <b-row v-if="isProcessingInvoice" class="mb-3">
         <b-col lg="8" md="12">
-          <b-form-group label="Lý do điều chỉnh/thay thế" label-class="form-label" :state="state('related_reason')">
+          <b-form-group :label="$t('vatInvoiceForm.reason')" label-class="form-label" :state="state('related_reason')">
             <b-form-select
               v-model="frmData.related_reason"
               :options="relatedReasonOptions"
@@ -56,28 +56,28 @@
         <!-- 1. Thông tin hóa đơn -->
         <div class="form-section">
           <h5 class="section-title">
-            <i class="fas fa-file-invoice mr-2"></i>Thông tin hóa đơn
+            <i class="fas fa-file-invoice mr-2"></i>{{ $t('vatInvoiceForm.invoiceInfo') }}
           </h5>
           <b-row>
             <b-col lg="4" md="6">
-              <b-form-group label="Tên hóa đơn" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.invoiceName')" label-class="form-label">
                 <b-form-input :value="formInvoices.name || '—'" readonly />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Hình thức" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.issueType')" label-class="form-label">
                 <b-form-input :value="haveCodeLabel" readonly />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Mã đơn hàng" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.orderCode')" label-class="form-label">
                 <b-form-input :value="frmData.order.code || ''" />
               </b-form-group>
             </b-col>
           </b-row>
           <b-row>
             <b-col lg="4" md="6">
-              <b-form-group label="Ký hiệu" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.serial')" label-class="form-label">
                 <b-input-group>
                   <b-input-group-prepend>
                     <span class="input-group-text input-code-text">
@@ -89,12 +89,12 @@
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Số hóa đơn" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.invoiceNumber')" label-class="form-label">
                 <b-form-input :value="frmData.no || '0'" readonly />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Ngày lập" label-class="form-label" :state="state('date_export')">
+              <b-form-group :label="$t('vatInvoiceForm.issueDate')" label-class="form-label" :state="state('date_export')">
                 <manual-date-picker v-model="frmData.date_export" placeholder="dd/mm/yyyy" :state="state('date_export')" />
                 <b-form-invalid-feedback :state="state('date_export')">{{ invalidFeedback('date_export') }}</b-form-invalid-feedback>
               </b-form-group>
@@ -105,23 +105,23 @@
         <!-- 2. Thông tin bên bán -->
         <div class="form-section">
           <h5 class="section-title">
-            <i class="fas fa-building mr-2"></i>Thông tin bên bán
+            <i class="fas fa-building mr-2"></i>{{ $t('vatInvoiceForm.sellerInfo') }}
           </h5>
           <b-row>
             <b-col md="6">
-              <b-form-group label="Đơn vị bán hàng" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.seller')" label-class="form-label">
                 <b-form-input :value="companies.name || '—'" readonly />
               </b-form-group>
             </b-col>
             <b-col md="6">
-              <b-form-group label="Mã số thuế" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.taxCode')" label-class="form-label">
                 <b-form-input :value="companies.taxcode || '—'" readonly />
               </b-form-group>
             </b-col>
           </b-row>
           <b-row>
             <b-col>
-              <b-form-group label="Địa chỉ" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.address')" label-class="form-label">
                 <b-form-input :value="companies.address || '—'" readonly />
               </b-form-group>
             </b-col>
@@ -131,40 +131,40 @@
         <!-- 3. Thông tin bên mua -->
         <div class="form-section">
           <h5 class="section-title">
-            <i class="fas fa-user-tie mr-2"></i>Thông tin bên mua
+            <i class="fas fa-user-tie mr-2"></i>{{ $t('vatInvoiceForm.buyerInfo') }}
           </h5>
           <b-row>
             <b-col lg="4" md="6">
-              <b-form-group label="Mã khách hàng" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.customerCode')" label-class="form-label">
                 <b-form-input
                   v-model="frmData.customer.code"
                   list="autoCustomerCode"
-                  placeholder="Nhập hoặc chọn mã khách hàng"
+                  :placeholder="$t('vatInvoiceForm.customerCodePlaceholder')"
                   :disabled="loadingCustomers"
                   @change="onCustomerCodeChange"
                 />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Đơn vị mua" label-class="form-label" :state="state('customerName')">
+              <b-form-group :label="$t('vatInvoiceForm.buyerUnit')" label-class="form-label" :state="state('customerName')">
                 <b-form-input v-model.trim="frmData.customer.name" :state="state('customerName')" />
                 <b-form-invalid-feedback :state="state('customerName')">{{ invalidFeedback('customerName') }}</b-form-invalid-feedback>
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Người mua" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.buyer')" label-class="form-label">
                 <b-form-input v-model.trim="frmData.customer.buyer" />
               </b-form-group>
             </b-col>
           </b-row>
           <b-row>
             <b-col lg="4" md="6">
-              <b-form-group label="Mã số thuế" label-class="form-label" :state="state('customerTaxcode')">
+              <b-form-group :label="$t('vatInvoiceForm.taxCode')" label-class="form-label" :state="state('customerTaxcode')">
                 <b-input-group>
                   <b-form-input
                     v-model.trim="frmData.customer.taxcode"
                     :state="state('customerTaxcode')"
-                    placeholder="Nhập MST để tra cứu"
+                    :placeholder="$t('vatInvoiceForm.taxLookupPlaceholder')"
                     :disabled="lookingUpTaxCode"
                     @keyup.enter="lookupBuyerTaxCode"
                   />
@@ -172,11 +172,11 @@
                     <b-button
                       variant="outline-primary"
                       :disabled="lookingUpTaxCode || !String(frmData.customer.taxcode || '').trim()"
-                      title="Tra cứu thông tin người nộp thuế"
+                      :title="$t('vatInvoiceForm.taxLookupTitle')"
                       @click="lookupBuyerTaxCode"
                     >
                       <b-spinner v-if="lookingUpTaxCode" small />
-                      <template v-else><i class="fas fa-search mr-1"></i>Tra cứu</template>
+                      <template v-else><i class="fas fa-search mr-1"></i>{{ $t('vatInvoiceForm.lookup') }}</template>
                     </b-button>
                   </b-input-group-append>
                 </b-input-group>
@@ -184,13 +184,13 @@
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Email" label-class="form-label" :state="state('customerEmail')">
+              <b-form-group :label="$t('vatInvoiceForm.email')" label-class="form-label" :state="state('customerEmail')">
                 <b-form-input type="email" v-model.trim="frmData.customer.email" :state="state('customerEmail')" />
                 <b-form-invalid-feedback :state="state('customerEmail')">{{ invalidFeedback('customerEmail') }}</b-form-invalid-feedback>
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Điện thoại" label-class="form-label" :state="state('customerPhone')">
+              <b-form-group :label="$t('vatInvoiceForm.phone')" label-class="form-label" :state="state('customerPhone')">
                 <b-form-input v-model.trim="frmData.customer.phone" :state="state('customerPhone')" />
                 <b-form-invalid-feedback :state="state('customerPhone')">{{ invalidFeedback('customerPhone') }}</b-form-invalid-feedback>
               </b-form-group>
@@ -198,24 +198,24 @@
           </b-row>
           <b-row>
             <b-col md="12">
-              <b-form-group label="Địa chỉ" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.address')" label-class="form-label">
                 <b-form-input v-model="frmData.customer.address" />
               </b-form-group>
             </b-col>
           </b-row>
           <b-row>
             <b-col lg="4" md="6">
-              <b-form-group label="Ngân hàng" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.bank')" label-class="form-label">
                 <b-form-input v-model="frmData.customer.bank_name" />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Số tài khoản" label-class="form-label">
+              <b-form-group :label="$t('vatInvoiceForm.bankAccount')" label-class="form-label">
                 <b-form-input v-model="frmData.customer.bank_no" />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Hình thức thanh toán" label-class="form-label" :state="state('payment_type')">
+              <b-form-group :label="$t('vatInvoiceForm.paymentMethod')" label-class="form-label" :state="state('payment_type')">
                 <b-form-select v-model="frmData.payment_type" :options="paymentTypeOptions" :state="state('payment_type')" />
                 <b-form-invalid-feedback :state="state('payment_type')">{{ invalidFeedback('payment_type') }}</b-form-invalid-feedback>
               </b-form-group>
@@ -232,7 +232,7 @@
         <!-- 4. Chi tiết hàng hóa/dịch vụ -->
         <div class="form-section">
           <h5 class="section-title">
-            <i class="fas fa-boxes mr-2"></i>Chi tiết hàng hóa/Dịch vụ
+            <i class="fas fa-boxes mr-2"></i>{{ $t('vatInvoiceForm.detail') }}
           </h5>
           <div class="table-responsive">
             <b-table
@@ -381,7 +381,7 @@
                   @change="onFeature($event, data.index)" 
                   :disabled="frmData.detail[data.index].disable || false"
                 >
-                  <option v-for="item in feature" :key="item.value" :value="item.value">
+                <option v-for="item in featureOptions" :key="item.value" :value="item.value">
                     {{ item.text }}
                   </option>
                 </b-form-select>
@@ -397,7 +397,7 @@
 
           <datalist v-if="!loadingProduct" id="autoNameProduct">
             <option v-for="item in app.product" :key="item.id || item.code" :value="productOptionValue(item)">
-              {{ 'Giá: ' + splitNumber(item.price) + 'đ' }}
+              {{ $t('vatInvoiceForm.price', { value: splitNumber(item.price) + 'đ' }) }}
             </option>
           </datalist>
           
@@ -409,28 +409,28 @@
         <!-- 5. Tổng hợp -->
         <div class="form-section summary-section">
           <h5 class="section-title">
-            <i class="fas fa-calculator mr-2"></i>Tổng hợp
+            <i class="fas fa-calculator mr-2"></i>{{ $t('vatInvoiceForm.summary') }}
           </h5>
           <b-row>
             <b-col lg="4" md="6">
-              <b-form-group label="Tổng tiền hàng" label-class="form-label summary-label">
+              <b-form-group :label="$t('vatInvoiceForm.goodsTotal')" label-class="form-label summary-label">
                 <b-form-input :value="splitNumber(frmData.total)" readonly class="summary-input" />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Tổng tiền thuế" label-class="form-label summary-label">
+              <b-form-group :label="$t('vatInvoiceForm.taxTotal')" label-class="form-label summary-label">
                 <b-form-input :value="splitNumber(frmData.vat_amount)" readonly class="summary-input" />
               </b-form-group>
             </b-col>
             <b-col lg="4" md="6">
-              <b-form-group label="Tổng tiền thanh toán" label-class="form-label summary-label">
+              <b-form-group :label="$t('vatInvoiceForm.paymentTotal')" label-class="form-label summary-label">
                 <b-form-input :value="splitNumber(frmData.amount)" readonly class="summary-input total-amount" />
               </b-form-group>
             </b-col>
           </b-row>
           <b-row>
             <b-col>
-              <b-form-group label="Số tiền bằng chữ" label-class="form-label summary-label">
+              <b-form-group :label="$t('vatInvoiceForm.amountInWords')" label-class="form-label summary-label">
                 <b-form-input :value="frmData.amount_in_words" readonly class="summary-input" />
               </b-form-group>
             </b-col>
@@ -440,14 +440,14 @@
         <!-- Nút thao tác -->
         <div class="action-buttons">
 		  <b-button size="sm" variant="outline-secondary" @click="goBack">
-		    <i class="fas fa-arrow-left mr-1"></i> Quay lại
+		    <i class="fas fa-arrow-left mr-1"></i> {{ $t('vatInvoiceForm.back') }}
 		  </b-button>
           <b-button
             v-if="canEdit"
             variant="success"
             @click="onSubmit"
           >
-            <i class="fas fa-save mr-1"></i> Lưu và lập hóa đơn
+            <i class="fas fa-save mr-1"></i> {{ $t('vatInvoiceForm.saveAndCreate') }}
           </b-button>
         </div>
       </div>
@@ -478,12 +478,6 @@ export default {
       customerOptions: [],
       customersRaw: [],
       loadingProduct: false,
-      feature: [
-        { value: 1, text: 'HH, DV' },
-        { value: 2, text: 'KM' },
-        { value: 3, text: 'CK' },
-        { value: 4, text: 'Ghi chú' }
-      ],
       app: {
         optionVatRates: [],
         product: []
@@ -534,28 +528,6 @@ export default {
         amount: 0,
         amount_in_words: ''
       },
-      paymentTypeOptions: [
-        { value: 1, text: 'Tiền mặt' },
-        { value: 2, text: 'Chuyển khoản' },
-        { value: 3, text: 'Tiền mặt/Chuyển khoản' }
-      ],
-      relatedReasonOptions: [
-        { value: null, text: '-- Chọn lý do điều chỉnh/thay thế --' },
-        { value: '1', text: 'Điều chỉnh giá trị quyết toán dự án đầu tư hoặc điều chỉnh giá bán theo quy định chuyên ngành' },
-        { value: '2', text: 'Điều chỉnh giá trị, khối lượng theo kết luận của cơ quan nhà nước có thẩm quyền' },
-        { value: '3', text: 'Điều chỉnh giá bán buôn điện' },
-        { value: '4', text: 'Điều chỉnh do chiết khấu thương mại' },
-        { value: '5', text: 'Điều chỉnh do trả lại hàng hóa không phải tài sản phải đăng ký hoặc tài sản đã đăng ký tên người mua' },
-        { value: '6', text: 'Thay thế do trả lại hàng hóa là tài sản phải đăng ký và đã đăng ký tên người mua' },
-        { value: '7', text: 'Điều chỉnh do hoàn phí, giảm phí, giảm hoa hồng môi giới bảo hiểm hoặc khoản chi để giảm thu' },
-        { value: '8', text: 'Điều chỉnh do hủy/chấm dứt giao dịch hoặc hủy một phần dịch vụ thu tiền trước nhiều kỳ' },
-        { value: '9', text: 'Điều chỉnh do hoàn phí của tổ chức tín dụng hoặc tổ chức cung ứng dịch vụ thanh toán' },
-        { value: '10', text: 'Điều chỉnh đối với dịch vụ viễn thông sử dụng thẻ trả trước' },
-        { value: '11', text: 'Điều chỉnh do thay đổi giá trị bán khí thiên nhiên khi quy đổi sang Việt Nam đồng' },
-        { value: '12', text: 'Điều chỉnh đối với hóa đơn đổi, hoàn chứng từ vận chuyển hàng không' },
-        { value: '13', text: 'Điều chỉnh/thay thế hóa đơn đã lập sai' },
-        { value: '14', text: 'Thay thế hóa đơn điện tử đã lập sai là hóa đơn điện tử từ máy tính tiền' }
-      ],
       editId: null,
       loadedInvoice: null,
       referenceInvoice: null,
@@ -563,11 +535,30 @@ export default {
     }
   },
   computed: {
+    featureOptions () {
+      return [
+        { value: 1, text: this.$t('vatInvoiceForm.featureGoods') },
+        { value: 2, text: this.$t('vatInvoiceForm.featurePromotion') },
+        { value: 3, text: this.$t('vatInvoiceForm.featureDiscount') },
+        { value: 4, text: this.$t('vatInvoiceForm.featureNote') }
+      ]
+    },
+    paymentTypeOptions () {
+      return [
+        { value: 1, text: this.$t('vatInvoiceForm.cash') },
+        { value: 2, text: this.$t('vatInvoiceForm.transfer') },
+        { value: 3, text: this.$t('vatInvoiceForm.cashTransfer') }
+      ]
+    },
+    relatedReasonOptions () {
+      return [{ value: null, text: this.$t('vatInvoiceForm.reasonPlaceholder') }]
+        .concat((this.$t('vatInvoiceForm.reasons') || []).map((text, index) => ({ value: String(index + 1), text })))
+    },
     pageTitle () {
-      if (this.editId) return 'Cập nhật hóa đơn GTGT'
-      if (Number(this.frmData.invoice_type) === 1) return 'Lập hóa đơn thay thế'
-      if (Number(this.frmData.invoice_type) === 2) return 'Lập hóa đơn điều chỉnh'
-      return 'Lập hóa đơn GTGT'
+      if (this.editId) return this.$t('vatInvoiceForm.updateTitle')
+      if (Number(this.frmData.invoice_type) === 1) return this.$t('vatInvoiceForm.replacementTitle')
+      if (Number(this.frmData.invoice_type) === 2) return this.$t('vatInvoiceForm.adjustmentTitle')
+      return this.$t('vatInvoiceForm.createTitle')
     },
     isProcessingInvoice () {
       return Number(this.frmData.invoice_type) === 1 || Number(this.frmData.invoice_type) === 2
@@ -576,18 +567,18 @@ export default {
       return Number(this.frmData.invoice_type) === 1 ? 'warning' : 'info'
     },
     processingLabel () {
-      if (Number(this.frmData.invoice_type) === 1) return 'Đang lập hóa đơn thay thế'
+      if (Number(this.frmData.invoice_type) === 1) return this.$t('vatInvoiceForm.processingReplacement')
       if (Number(this.frmData.invoice_type) === 2) {
         const type = Number(this.frmData.invoice_type_adjust)
-        const label = type === 1 ? 'tăng' : (type === 2 ? 'giảm' : 'thông tin')
-        return `Đang lập hóa đơn điều chỉnh ${label}`
+        const label = type === 1 ? this.$t('vatInvoiceForm.increase') : (type === 2 ? this.$t('vatInvoiceForm.decrease') : this.$t('vatInvoiceForm.information'))
+        return this.$t('vatInvoiceForm.processingAdjustment', { type: label })
       }
       return ''
     },
     haveCodeLabel () {
       const v = this.formInvoices.have_code != null ? this.formInvoices.have_code : this.prepare && this.prepare.haveCode
-      if (v === 1) return 'Có mã của cơ quan thuế'
-      if (v === 2 || v === 0) return 'Không có mã của cơ quan thuế'
+      if (v === 1) return this.$t('vatInvoiceForm.haveTaxCode')
+      if (v === 2 || v === 0) return this.$t('vatInvoiceForm.noTaxCode')
       return '—'
     },
     canEdit () {
@@ -1299,16 +1290,16 @@ export default {
     loadColumnTable () {
       return [
         { key: 'num', label: '#', thClass: 'text-center', tdClass: 'text-center align-middle', stickyColumn: true },
-        { key: 'name', label: 'Tên hàng hóa/Dịch vụ', thClass: 'text-left', tdClass: 'align-middle' },
-        { key: 'code', label: 'Mã hàng', thClass: 'text-center', tdClass: 'text-center align-middle' },
-        { key: 'unit', label: 'Đơn vị', thClass: 'text-center', tdClass: 'text-center align-middle' },
+        { key: 'name', label: this.$t('vatInvoiceForm.columns.item'), thClass: 'text-left', tdClass: 'align-middle' },
+        { key: 'code', label: this.$t('vatInvoiceForm.columns.code'), thClass: 'text-center', tdClass: 'text-center align-middle' },
+        { key: 'unit', label: this.$t('vatInvoiceForm.columns.unit'), thClass: 'text-center', tdClass: 'text-center align-middle' },
         { key: 'quantity', label: 'SL', thClass: 'text-center', tdClass: 'text-center align-middle' },
-        { key: 'price', label: 'Đơn giá', thClass: 'text-right', tdClass: 'text-right align-middle' },
-        { key: 'total', label: 'Thành tiền', thClass: 'text-right', tdClass: 'text-right align-middle' },
-        { key: 'vatRate', label: 'Thuế suất', thClass: 'text-center', tdClass: 'text-center align-middle' },
-        { key: 'vatAmount', label: 'Tiền thuế', thClass: 'text-right', tdClass: 'text-right align-middle' },
-        { key: 'amount', label: 'Tổng', thClass: 'text-right', tdClass: 'text-right align-middle' },
-        { key: 'feature', label: 'Tính chất', thClass: 'text-center', tdClass: 'text-center align-middle' },
+        { key: 'price', label: this.$t('vatInvoiceForm.columns.price'), thClass: 'text-right', tdClass: 'text-right align-middle' },
+        { key: 'total', label: this.$t('vatInvoiceForm.columns.total'), thClass: 'text-right', tdClass: 'text-right align-middle' },
+        { key: 'vatRate', label: this.$t('vatInvoiceForm.columns.vatRate'), thClass: 'text-center', tdClass: 'text-center align-middle' },
+        { key: 'vatAmount', label: this.$t('vatInvoiceForm.columns.vatAmount'), thClass: 'text-right', tdClass: 'text-right align-middle' },
+        { key: 'amount', label: this.$t('vatInvoiceForm.columns.amount'), thClass: 'text-right', tdClass: 'text-right align-middle' },
+        { key: 'feature', label: this.$t('vatInvoiceForm.columns.feature'), thClass: 'text-center', tdClass: 'text-center align-middle' },
         { key: 'delete', label: '', thClass: 'text-center', tdClass: 'text-center align-middle' }
       ]
     },

@@ -18,7 +18,6 @@
   --ui-card-radius: 8px;
   --ui-focus: 0 0 0 2px rgba(37, 99, 235, 0.14);
 }
-
 html,
 body,
 #app {
@@ -713,29 +712,6 @@ body .invoice-preview-frame {
   width: 100%;
 }
 
-body .declaration-preview-modal .modal-dialog {
-  width: calc(100vw - 32px);
-  max-width: 1280px;
-  margin: 0.5rem auto;
-}
-
-body .declaration-preview-modal .modal-content {
-  max-height: calc(100vh - 16px);
-}
-
-body .declaration-preview-modal .modal-body {
-  overflow: hidden;
-}
-
-body .declaration-preview-body {
-  background: #f8fafc;
-  padding: 12px;
-}
-
-body .declaration-preview-body .declaration-preview-frame {
-  min-height: 0;
-}
-
 body .modal-footer-spread {
   align-items: center;
   display: flex;
@@ -1223,40 +1199,5 @@ body .company-modal-footer {
 
   .container-fluid > .d-flex.align-items-center.justify-content-between.mb-3 > :last-child {
     justify-content: flex-start;
-  }
-}
-
-.stock-issue-header {
-  flex-wrap: nowrap !important;
-}
-
-.stock-issue-page-title {
-  flex: 1 1 0 !important;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stock-issue-actions {
-  flex: 0 0 auto;
-  flex-wrap: nowrap !important;
-  white-space: nowrap;
-}
-
-@media (max-width: 991.98px) {
-  .stock-issue-header {
-    flex-wrap: wrap !important;
-  }
-
-  .stock-issue-page-title,
-  .stock-issue-actions {
-    flex-basis: 100% !important;
-  }
-
-  .stock-issue-actions {
-    justify-content: flex-start !important;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
   }
 }

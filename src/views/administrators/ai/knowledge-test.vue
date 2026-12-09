@@ -5,6 +5,9 @@
     </div>
 
     <b-card class="mb-3 shadow-sm filter-card">
+      <b-alert v-if="!aiAvailable" show variant="warning" class="mb-3">
+        {{ $t('aiKnowledge.test.disabled') }}
+      </b-alert>
       <b-form @submit.prevent="testRetrieval">
         <b-row class="align-items-end">
           <b-col cols="12" lg="6" class="mb-2 mb-lg-0">
@@ -22,12 +25,9 @@
             </b-form-group>
           </b-col>
           <b-col cols="12" sm="7" lg="4" class="test-actions">
-            <b-button size="sm" variant="outline-primary" type="submit" :disabled="busy || !hasInput">
+            <b-button size="sm" variant="outline-primary" type="submit" :disabled="busy || !hasInput || !aiAvailable">
               <b-spinner v-if="busy" small class="mr-1" />
               <i v-else class="fas fa-search mr-1"></i>{{ $t('aiKnowledge.test.retrieve') }}
-            </b-button>
-            <b-button size="sm" variant="primary" type="button" :disabled="busy || !hasInput" @click="askAi">
-              <i class="fas fa-robot mr-1"></i>{{ $t('aiKnowledge.test.askGemini') }}
             </b-button>
           </b-col>
         </b-row>
@@ -40,12 +40,6 @@
     <b-card class="shadow-sm result-card">
       <div class="d-flex align-items-center justify-content-between flex-wrap mb-2 table-toolbar">
         <span class="text-muted small"><i class="fas fa-list-alt mr-1"></i>{{ $t('aiKnowledge.test.retrievedCount', { count: sources.length }) }}</span>
-        <span v-if="requestId" class="text-muted small">Request ID: {{ requestId }}</span>
-      </div>
-
-      <div v-if="answer" class="ai-answer mb-3">
-        <div class="font-weight-bold mb-1"><i class="fas fa-robot text-primary mr-1"></i>{{ $t('aiKnowledge.test.answer') }}</div>
-        <div class="answer-content">{{ answer }}</div>
       </div>
 
       <b-table bordered hover responsive small show-empty class="mb-0 table-modern table-compact"
@@ -73,10 +67,9 @@ export default {
   data() {
     return {
       busy: false,
+      aiState: { enabled: false, configured: false },
       form: { query: '', limit: 5, externalOnly: true },
       sources: [],
-      answer: '',
-      requestId: '',
     }
   },
   computed: {
@@ -95,15 +88,27 @@ export default {
     hasInput() {
       return !!this.form.query.trim()
     },
+    aiAvailable() {
+      return this.aiState.enabled === true && this.aiState.configured === true
+    },
+  },
+  mounted() {
+    this.loadAiState()
   },
   methods: {
+    async loadAiState() {
+      try {
+        const { data } = await axios.get('/ai/status', { meta: { suppressGlobalErrorToast: true } })
+        this.aiState = data || { enabled: false, configured: false }
+      } catch (error) {
+        this.aiState = { enabled: false, configured: false }
+      }
+    },
     resetResult() {
       this.sources = []
-      this.answer = ''
-      this.requestId = ''
     },
     async testRetrieval() {
-      if (!this.hasInput || this.busy) return
+      if (!this.hasInput || this.busy || !this.aiAvailable) return
       this.busy = true
       this.resetResult()
       try {
@@ -112,19 +117,6 @@ export default {
           limit: this.form.limit,
           externalOnly: this.form.externalOnly,
         })
-        this.sources = data.sources || []
-      } finally {
-        this.busy = false
-      }
-    },
-    async askAi() {
-      if (!this.hasInput || this.busy) return
-      this.busy = true
-      this.resetResult()
-      try {
-        const { data } = await axios.post('/administrator/ai/knowledge/ask', { question: this.form.query })
-        this.answer = data.answer || ''
-        this.requestId = data.requestId || ''
         this.sources = data.sources || []
       } finally {
         this.busy = false
@@ -140,8 +132,6 @@ export default {
 .retrieval-option { border-top: 1px solid #e6ebf2; margin-top: 14px; padding-top: 12px; }
 .result-card { max-width: 100%; overflow: hidden; }
 .result-card ::v-deep .table-responsive { margin: 0; max-width: 100%; overflow-x: auto; }
-.ai-answer { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px; }
-.answer-content { line-height: 1.6; white-space: pre-wrap; }
 .source-text { line-height: 1.5; max-height: 86px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 991.98px) {
   .test-actions { justify-content: flex-start; }

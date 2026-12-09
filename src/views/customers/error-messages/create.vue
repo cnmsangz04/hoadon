@@ -141,7 +141,7 @@
           </b-form-group>
         </b-col>
         <b-col cols="12" md="6" class="text-center signer-panel">
-          <p>{{ selectedPlaceName || '—' }}, ngày {{ formatDate(frm.noticeDate || new Date()) }}</p>
+          <p>{{ selectedPlaceName || '—' }}, {{ $i18n.locale === 'en' ? 'on' : 'ngày' }} {{ formatDate(frm.noticeDate || new Date()) }}</p>
           <p class="text-uppercase font-weight-bold">Người nộp thuế</p>
           <p><i>(Chữ ký số, chữ ký điện tử người nộp thuế)</i></p>
           <b-card class="text-center w-75 m-auto bg-light" :border-variant="isEdit && Number(frm.status) > 0 ? 'success' : ''">

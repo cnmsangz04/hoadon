@@ -61,10 +61,7 @@
               <span>{{ $t('aiKnowledge.documents.global') }}</span>
             </template>
             <template #cell(status)="{ item }">
-              <b-badge :variant="statusVariant(item.status)">{{ statusLabel(item.status) }}</b-badge>
-              <div class="small mt-1" :class="item.active ? 'text-success' : 'text-muted'">
-                <i :class="item.active ? 'fas fa-check-circle mr-1' : 'fas fa-minus-circle mr-1'"></i>{{ item.active ? $t('aiKnowledge.documents.applying') : $t('aiKnowledge.documents.notApplying') }}
-              </div>
+              <b-badge :variant="statusVariant(documentStatus(item))">{{ statusLabel(documentStatus(item)) }}</b-badge>
             </template>
             <template #cell(externalShareAllowed)="{ item }">
               <i :class="item.externalShareAllowed ? 'fas fa-check text-success' : 'fas fa-lock text-muted'"
@@ -218,7 +215,6 @@ export default {
         { key: 'title', label: this.$t('aiKnowledge.documents.columns.document') },
         { key: 'documentType', label: this.$t('aiKnowledge.documents.columns.type'), thStyle: { width: '75px' }, tdClass: 'text-center' },
         { key: 'scope', label: this.$t('aiKnowledge.documents.columns.scope'), thStyle: { width: '135px' } },
-        { key: 'chunkCount', label: this.$t('aiKnowledge.documents.columns.chunks'), thStyle: { width: '65px' }, tdClass: 'text-center' },
         { key: 'externalShareAllowed', label: 'Gemini', thStyle: { width: '70px' }, tdClass: 'text-center' },
         { key: 'status', label: this.$t('aiKnowledge.documents.columns.status'), thStyle: { width: '125px' } },
         { key: 'option', label: '', thStyle: { width: '48px' }, tdClass: 'text-center' },
@@ -241,7 +237,8 @@ export default {
     statusFilterOptions() {
       return [
         { value: '', text: this.$t('aiKnowledge.documents.allStatuses') },
-        { value: 'READY', text: this.$t('aiKnowledge.documents.ready') },
+        { value: 'ACTIVE', text: this.$t('aiKnowledge.documents.applying') },
+        { value: 'INACTIVE', text: this.$t('aiKnowledge.documents.notApplying') },
         { value: 'PROCESSING', text: this.$t('aiKnowledge.documents.processing') },
         { value: 'OCR_REQUIRED', text: this.$t('aiKnowledge.documents.ocrRequired') },
         { value: 'FAILED', text: this.$t('aiKnowledge.documents.failed') },
@@ -271,7 +268,9 @@ export default {
         const { data } = await axios.get('/administrator/ai/knowledge/documents', {
           params: {
             q: this.filters.q || undefined, categoryId: this.filters.categoryId || undefined,
-            type: this.filters.type || undefined, status: this.filters.status || undefined,
+            type: this.filters.type || undefined,
+            status: ['ACTIVE', 'INACTIVE'].includes(this.filters.status) ? 'READY' : this.filters.status || undefined,
+            active: this.filters.status === 'ACTIVE' ? true : this.filters.status === 'INACTIVE' ? false : undefined,
             page: this.list.current_page, size: this.list.per_page,
           },
         })
@@ -379,8 +378,9 @@ export default {
         toastSuccess(this.$t('aiKnowledge.documents.indexResult', { message: data.message, count: data.chunks }))
       } finally { this.busy = false }
     },
-    statusVariant(status) { return ({ READY: 'success', PROCESSING: 'info', OCR_REQUIRED: 'warning', FAILED: 'danger' })[status] || 'secondary' },
-    statusLabel(status) { return ({ READY: this.$t('aiKnowledge.documents.ready'), PROCESSING: this.$t('aiKnowledge.documents.processing'), OCR_REQUIRED: this.$t('aiKnowledge.documents.ocrRequired'), FAILED: this.$t('aiKnowledge.documents.failed') })[status] || status },
+    documentStatus(item) { return item.status === 'READY' ? (item.active ? 'ACTIVE' : 'INACTIVE') : item.status },
+    statusVariant(status) { return ({ ACTIVE: 'success', INACTIVE: 'secondary', READY: 'success', PROCESSING: 'info', OCR_REQUIRED: 'warning', FAILED: 'danger' })[status] || 'secondary' },
+    statusLabel(status) { return ({ ACTIVE: this.$t('aiKnowledge.documents.applying'), INACTIVE: this.$t('aiKnowledge.documents.notApplying'), READY: this.$t('aiKnowledge.documents.ready'), PROCESSING: this.$t('aiKnowledge.documents.processing'), OCR_REQUIRED: this.$t('aiKnowledge.documents.ocrRequired'), FAILED: this.$t('aiKnowledge.documents.failed') })[status] || status },
     formatBytes(value) { if (!value) return '0 B'; if (value < 1024) return `${value} B`; return `${(value / 1024).toFixed(1)} KB` },
     formatDateTime(value) { return value ? new Date(value).toLocaleString(this.$i18n.locale === 'en' ? 'en-US' : 'vi-VN') : '-' },
     toLocalInput(value) { return value ? String(value).slice(0, 16) : '' },

@@ -153,15 +153,7 @@ public class TemplateRenderService {
             html = html.replace("\"" + url + "\"", "\"" + data + "\"")
                     .replace("'" + url + "'", "'" + data + "'");
         }
-        String[] margins = previewMargins(job, html);
-        String printableWidth = metaValue(html, "invoice-printable-width-mm", "210");
-        String printableHeight = metaValue(html, "invoice-printable-height-mm", "297");
-        html = html.replace("</head>", "<style id=\"invoice-preview-style\">html{background:#fff}body{box-sizing:border-box;width:calc(" +
-                printableWidth + "mm + " + margins[1] + " + " + margins[3] + ");min-height:calc(" + printableHeight +
-                "mm + " + margins[0] + " + " + margins[2] + ");margin:0 auto;padding:" +
-                margins[0] + " " + margins[1] + " " + margins[2] + " " + margins[3] +
-                "}</style></head>");
-        return html;
+        return addPreviewStyle(html, previewMargins(job, html));
     }
 
     private String metaValue(String html, String name, String fallback) {
@@ -218,7 +210,27 @@ public class TemplateRenderService {
     public String renderDocumentHtml(com.fasterxml.jackson.databind.JsonNode layout, String xml, String manifest,
                                      String scope, Long companyId, Map<String, String> context) {
         String html = compileLayout(layout, xml, context == null ? Map.of() : context);
-        return inlineResources(html, manifest, scope, companyId);
+        return addPreviewStyle(inlineResources(html, manifest, scope, companyId), previewMargins(html));
+    }
+
+    private String addPreviewStyle(String html, String[] margins) {
+        String printableWidth = metaValue(html, "invoice-printable-width-mm", "210");
+        String printableHeight = metaValue(html, "invoice-printable-height-mm", "297");
+        return html.replace("</head>", "<style id=\"invoice-preview-style\">html{background:#fff}body{box-sizing:border-box;width:calc(" +
+                printableWidth + "mm + " + margins[1] + " + " + margins[3] + ");min-height:calc(" + printableHeight +
+                "mm + " + margins[0] + " + " + margins[2] + ");margin:0 auto;padding:" +
+                margins[0] + " " + margins[1] + " " + margins[2] + " " + margins[3] +
+                "}</style></head>");
+    }
+
+    private String[] previewMargins(String html) {
+        var meta = java.util.regex.Pattern.compile("<meta\\s+name=\\\"invoice-page-margin-mm\\\"\\s+content=\\\"([^\\\"]+)\\\"", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(html);
+        if (meta.find()) {
+            String[] values = meta.group(1).trim().split("\\s+");
+            if (values.length == 4) return values;
+        }
+        return new String[]{"10mm", "10mm", "10mm", "10mm"};
     }
 
     private String inlineResources(String html, String manifest, String scope, Long companyId) {

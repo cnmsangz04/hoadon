@@ -186,7 +186,7 @@
       </template>
     </b-modal>
 
-    <b-modal ref="declarationPreviewModal" size="xl" modal-class="declaration-preview-modal" title="Xem tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử" hide-header-close body-class="declaration-preview-body" @hidden="releaseDeclarationPreview">
+    <b-modal ref="declarationPreviewModal" size="lg" title="Xem tờ khai đăng ký/thay đổi thông tin sử dụng hóa đơn điện tử" hide-header-close body-class="invoice-preview-body" @hidden="releaseDeclarationPreview">
       <div v-if="declarationPreview.loading" class="declaration-preview-state">
         <b-spinner class="mr-2" /> Đang tải bản xem…
       </div>
@@ -194,7 +194,7 @@
         <div>{{ declarationPreview.error }}</div>
         <b-button size="sm" variant="outline-primary" class="mt-2" @click="retryDeclarationPreview">Thử lại</b-button>
       </div>
-      <iframe v-else :src="declarationPreview.url" class="invoice-preview-frame declaration-preview-frame" title="Tờ khai" />
+      <iframe v-else :src="declarationPreview.url" class="invoice-preview-frame declaration-preview-frame" title="Tờ khai" @load="fitDeclarationPreview" />
       <template #modal-footer>
         <div class="modal-footer-spread">
           <b-button size="sm" variant="light" @click="closeDeclarationPreview">Đóng</b-button>
@@ -570,6 +570,17 @@ export default {
       const frame = this.$el.querySelector('.declaration-preview-frame')
       if (frame && frame.contentWindow) frame.contentWindow.print()
     },
+    fitDeclarationPreview(event) {
+      const frame = event && event.target
+      if (!frame) return
+      try {
+        const document = frame.contentDocument || frame.contentWindow.document
+        const height = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)
+        frame.style.height = `${height}px`
+      } catch (e) {
+        frame.style.height = '1px'
+      }
+    },
     async updateStatus(id, status) {
       try {
         await axios.put(`/register-invoices/${id}/get`, { status })
@@ -824,10 +835,10 @@ export default {
 
 .declaration-preview-frame {
   width: 100%;
-  height: 78vh;
-  max-height: calc(100vh - 142px);
+  height: 1px;
   border: 0;
-  background: #f4f6f8;
+  background: #fff;
+  display: block;
 }
 
 .declaration-preview-state {

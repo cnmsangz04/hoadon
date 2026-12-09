@@ -12,7 +12,6 @@ import vn.hoadon.ai.ocr.config.OcrProperties;
 import vn.hoadon.ai.ocr.model.OcrDocument;
 import vn.hoadon.ai.ocr.model.OcrPage;
 import vn.hoadon.ai.ocr.model.OcrText;
-import vn.hoadon.ai.model.AiFeature;
 import vn.hoadon.ai.service.AiFeatureSettingsService;
 
 import javax.imageio.ImageIO;
@@ -47,10 +46,6 @@ public class LocalOcrService {
         ImageIO.setUseCache(false);
     }
 
-    public LocalOcrService(OcrProperties properties, OcrEngine engine, ImagePreprocessor preprocessor) {
-        this(properties, engine, preprocessor, null);
-    }
-
     public OcrDocument extract(byte[] source, String filename) {
         return extract(source, filename, Math.max(1, properties.getMaxPdfPages()), Math.max(1, properties.getMaxPdfPages()));
     }
@@ -79,9 +74,7 @@ public class LocalOcrService {
     }
 
     public boolean isEnabled() {
-        return settingsService == null
-                ? properties.isEnabled()
-                : settingsService.isFeatureEnabled(AiFeature.DOCUMENT_RECOGNITION);
+        return settingsService.isEnabled();
     }
 
     public boolean isEngineAvailable() {

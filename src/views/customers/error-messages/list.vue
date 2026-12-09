@@ -71,12 +71,13 @@
       <pagination-bar :current.sync="list.current_page" :size.sync="list.per_page" :total="list.total" :sizes="pageSizes" @page-change="onPageChange" @size-change="onPageSizeChange" />
     </b-card>
 
-    <b-modal ref="viewModal" size="xl" title="Xem thông báo sai sót" body-class="invoice-preview-body">
+    <b-modal ref="viewModal" size="lg" title="Xem thông báo sai sót" body-class="invoice-preview-body">
       <iframe
         v-if="previewHtml"
         id="viewErrorMessage"
         class="invoice-preview-frame error-message-preview-frame"
         :srcdoc="previewHtml"
+        @load="fitPreview"
       ></iframe>
       <template #modal-footer>
         <div class="modal-footer-spread">
@@ -260,6 +261,17 @@ export default {
         toastError(e?.message || 'Không thể in thông báo sai sót')
       }
     },
+    fitPreview(event) {
+      const frame = event && event.target
+      if (!frame) return
+      try {
+        const document = frame.contentDocument || frame.contentWindow.document
+        const height = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)
+        frame.style.height = `${height}px`
+      } catch (e) {
+        frame.style.height = '1px'
+      }
+    },
     async signItem(item) {
       try {
         const ok = await confirmUsbTokenSignature(`Bạn có chắc chắn muốn ký số thông báo sai sót #${item.id} bằng USB token?`)
@@ -358,5 +370,11 @@ export default {
 .error-messages::v-deep .table { table-layout: fixed; }
 .error-messages::v-deep th,
 .error-messages::v-deep td { overflow-wrap: anywhere; vertical-align: middle; }
-.error-message-preview-frame { height: 70vh; overflow: auto; }
+.error-message-preview-frame {
+  width: 100%;
+  height: 1px;
+  display: block;
+  border: 0;
+  background: #fff;
+}
 </style>

@@ -1,6 +1,6 @@
 <template>
   <div id="app" class="bg-light" style="min-height:100vh;">
-    <router-view />
+    <router-view :key="`${$i18n.locale}:${$route.fullPath}`" />
   </div>
 </template>
 

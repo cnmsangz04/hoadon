@@ -91,7 +91,6 @@ export default {
           icon: 'fas fa-brain',
           children: [
             { titleKey: 'aiKnowledgeDocuments', icon: 'fas fa-file-alt', to: '/administrator/ai/knowledge' },
-            { titleKey: 'aiKnowledgeTest', icon: 'fas fa-flask', to: '/administrator/ai/knowledge/test' },
             { titleKey: 'aiKnowledgeCategories', icon: 'fas fa-tags', to: '/administrator/ai/knowledge/categories' },
             { titleKey: 'aiSettings', icon: 'fas fa-sliders-h', to: '/administrator/ai/settings' },
           ],
@@ -99,7 +98,6 @@ export default {
         { titleKey: 'telegram', icon: 'fas fa-paper-plane', to: '/administrator/telegram/config' },
         { titleKey: 'dailyReport', icon: 'fas fa-calendar-check', to: '/administrator/daily-invoice-report/config' },
         { titleKey: 'sessions', icon: 'fas fa-desktop', to: '/administrator/sessions/list' },
-        { titleKey: 'database', icon: 'fas fa-database', to: '/administrator/database' },
         {
           titleKey: 'accessControl',
           icon: 'fas fa-user-shield',

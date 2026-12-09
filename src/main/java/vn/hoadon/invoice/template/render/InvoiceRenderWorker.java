@@ -74,6 +74,7 @@ public class InvoiceRenderWorker {
     }
 
     void execute(Long id, String token) {
+        String storageKey = null;
         try {
             var job = jobs.findById(id).orElseThrow();
             if (job.getAttemptCount() > 3) throw TemplateException.invalid("RENDER_RETRY_LIMIT", "Đã vượt giới hạn thử tạo PDF");
@@ -81,6 +82,7 @@ public class InvoiceRenderWorker {
             var result = renderer.render(job.getSourceContent(), assets.resources(job.getManifestJson(), job.getScope(), job.getCompanyId()));
             Long storageOwner = "SYSTEM".equals(job.getScope()) && job.getCompanyId() == null ? 0L : job.getCompanyId();
             String key = storage.write(result.bytes(), storageOwner, "invoice-pdfs", ".pdf");
+            storageKey = key;
             transactions.executeWithoutResult(status -> {
                 var current = jobs.lockById(id).orElseThrow();
                 if (!"RUNNING".equals(current.getState()) || !token.equals(current.getClaimToken())) return;
@@ -104,6 +106,12 @@ public class InvoiceRenderWorker {
                 current.setLeaseUntil(null);
             });
         } catch (Exception ex) {
+            if (storageKey != null) {
+                try {
+                    storage.delete(storageKey);
+                } catch (RuntimeException ignored) {
+                }
+            }
             String code = ex instanceof TemplateException error ? error.getCode() : "RENDER_FAILED";
             String message = ex instanceof TemplateException ? ex.getMessage() : "Không tạo được PDF; cần kiểm tra nhật ký worker";
             log.warn("Invoice render failed: jobId={}, code={}", id, code, ex);

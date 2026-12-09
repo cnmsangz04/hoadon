@@ -203,7 +203,7 @@ public class InvoiceTemplateStorageCleanupService {
                 .getResultStream()
                 .findFirst()
                 .orElse(null);
-        if (!"INVOICE".equals(purpose)) return;
+        if (!Set.of("INVOICE", "TEMPLATE_SAMPLE", "DRAFT_PREVIEW").contains(purpose)) return;
 
         Long jobId = artifact.getJobId();
         String storageKey = artifact.getStorageKey();
@@ -232,7 +232,7 @@ public class InvoiceTemplateStorageCleanupService {
         LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusMinutes(10);
         List<Long> jobIds = entityManager.createQuery(
                         "select j.id from InvoiceRenderJobEntity j " +
-                                "where j.purpose = 'TEMPLATE_SAMPLE' " +
+                                "where j.purpose in ('TEMPLATE_SAMPLE', 'DRAFT_PREVIEW') " +
                                 "and j.state in ('SUCCEEDED', 'FAILED') " +
                                 "and j.createdAt < :cutoff", Long.class)
                 .setParameter("cutoff", cutoff)

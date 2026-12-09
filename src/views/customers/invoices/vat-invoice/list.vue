@@ -3,35 +3,35 @@
     <!-- Tiêu đề và thao tác -->
     <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div class="d-flex align-items-center">
-        <h4 class="mb-0 font-weight-bold">Danh sách hóa đơn giá trị gia tăng</h4>
+        <h4 class="mb-0 font-weight-bold">{{ $t('vatInvoiceList.title') }}</h4>
       </div>
       <div>
         <b-dropdown size="sm" variant="primary" class="mr-2" :disabled="!selectedIds.length || isBusy" right boundary="window">
           <template #button-content>
             <i class="fas fa-signature"></i>
-            Ký số
+            {{ $t('vatInvoiceList.sign') }}
             <span v-if="selectedIds.length">({{ selectedIds.length }})</span>
           </template>
           <b-dropdown-item href="#" @click.prevent="signSelectedInvoices('usb-token')">
             <i class="fas fa-plug mr-1"></i>
-            Ký USB token
+            {{ $t('vatInvoiceList.signUsb') }}
           </b-dropdown-item>
         </b-dropdown>
         <b-button size="sm" variant="outline-primary" class="mr-2" @click="reload">
           <i class="fas fa-sync-alt"></i>
-          Làm mới
+          {{ $t('common.refresh') }}
         </b-button>
         <b-button size="sm" variant="outline-success" class="mr-2" to="/imports/invoice?category=1">
           <i class="fas fa-file-invoice"></i>
-          Import hóa đơn
+          {{ $t('vatInvoiceList.import') }}
         </b-button>
         <b-button size="sm" variant="outline-info" class="mr-2" to="/reports/invoice/list">
           <i class="fas fa-file-excel"></i>
-          Báo cáo Excel
+          {{ $t('vatInvoiceList.report') }}
         </b-button>
         <b-button size="sm" variant="success" @click="goCreate">
           <i class="fas fa-file-invoice"></i>
-          Lập hóa đơn
+          {{ $t('vatInvoiceList.create') }}
         </b-button>
       </div>
     </div>
@@ -44,32 +44,32 @@
             <b-input-group-prepend is-text>
               <i class="fas fa-search text-muted"></i>
             </b-input-group-prepend>
-            <b-form-input v-model.trim="filters.keyword" placeholder="Tìm theo mã tra cứu / khách hàng / ký hiệu" @keyup.enter="applyFilters" />
+            <b-form-input v-model.trim="filters.keyword" :placeholder="$t('vatInvoiceList.searchPlaceholder')" @keyup.enter="applyFilters" />
           </b-input-group>
         </b-col>
         <b-col md="3" class="mb-2">
           <b-form-select v-model="filters.status" :options="statusOptions">
             <template #first>
-              <b-form-select-option :value="null">Tất cả trạng thái</b-form-select-option>
+              <b-form-select-option :value="null">{{ $t('vatInvoiceList.allStatuses') }}</b-form-select-option>
             </template>
           </b-form-select>
         </b-col>
         <b-col md="3" class="mb-2">
           <manual-date-picker
             v-model="filters.date"
-            placeholder="Lọc theo ngày lập"
+            :placeholder="$t('vatInvoiceList.datePlaceholder')"
           />
         </b-col>
         <b-col md="2" class="mb-2 text-right">
-          <b-button size="sm" variant="primary" @click="applyFilters">Tìm kiếm</b-button>
+          <b-button size="sm" variant="primary" @click="applyFilters">{{ $t('common.search') }}</b-button>
         </b-col>
       </b-row>
       <b-row class="mt-2">
         <b-col md="12" class="mb-2 d-flex align-items-center justify-content-end">
-          <b-button size="sm" variant="outline-secondary" class="mr-2" @click="resetFilters">Xóa lọc</b-button>
+          <b-button size="sm" variant="outline-secondary" class="mr-2" @click="resetFilters">{{ $t('vatInvoiceList.clearFilter') }}</b-button>
           <b-button size="sm" variant="outline-primary" @click="applyFilters">
             <i class="fas fa-filter"></i>
-            Áp dụng
+            {{ $t('vatInvoiceList.apply') }}
           </b-button>
         </b-col>
       </b-row>
@@ -88,13 +88,13 @@
         :fields="fields"
         :busy="isBusy"
         :key="refreshKey"
-        empty-text="Không có dữ liệu"
+        :empty-text="$t('common.noData')"
       >
         <template #head(select)>
           <b-form-checkbox
             :checked="allVisibleSelected"
             :indeterminate="selectedIds.length > 0 && !allVisibleSelected"
-            aria-label="Chọn tất cả hóa đơn có thể ký"
+            :aria-label="$t('vatInvoiceList.selectAllSignable')"
             @change="toggleSelectAll"
           />
         </template>
@@ -103,7 +103,7 @@
           <b-form-checkbox
             :checked="isSelected(item.id)"
             :disabled="Number(item.status) !== 0"
-            aria-label="Chọn hóa đơn"
+            :aria-label="$t('vatInvoiceList.selectInvoice')"
             @change="checked => toggleRowSelection(item.id, checked)"
           />
         </template>
@@ -131,7 +131,7 @@
         <template #cell(customer_or_cqt)="{ item }">
           <div>
             <div>{{ item.customerName || '—' }}</div>
-            <small class="text-muted">Mã CQT: {{ item.codeCqt ? 'Đã cấp mã' : 'Chưa cấp mã' }}</small>
+            <small class="text-muted">{{ $t('vatInvoiceList.taxAuthorityCode') }}: {{ item.codeCqt ? $t('vatInvoiceList.issued') : $t('vatInvoiceList.notIssued') }}</small>
           </div>
         </template>
 
@@ -158,19 +158,19 @@
             <template #button-content>
               <i class="fas fa-ellipsis-h"></i>
             </template>
-            <b-dropdown-item class="text-center" href="#" @click.prevent="goEdit(item)">Cập nhật</b-dropdown-item>
-            <b-dropdown-item class="text-center" href="#" @click.prevent="cloneInvoice(item)">Sao chép</b-dropdown-item>
-            <b-dropdown-item class="text-center" href="#" @click.prevent="viewInvoice(item)">Xem</b-dropdown-item>
+            <b-dropdown-item class="text-center" href="#" @click.prevent="goEdit(item)">{{ $t('common.update') }}</b-dropdown-item>
+            <b-dropdown-item class="text-center" href="#" @click.prevent="cloneInvoice(item)">{{ $t('vatInvoiceList.clone') }}</b-dropdown-item>
+            <b-dropdown-item class="text-center" href="#" @click.prevent="viewInvoice(item)">{{ $t('vatInvoiceList.view') }}</b-dropdown-item>
 
-            <b-dropdown-item v-if="Number(item.status) === 0" class="text-center" href="#" @click.prevent="signInvoice(item, 'usb-token')">Ký USB token</b-dropdown-item>
+            <b-dropdown-item v-if="Number(item.status) === 0" class="text-center" href="#" @click.prevent="signInvoice(item, 'usb-token')">{{ $t('vatInvoiceList.signUsb') }}</b-dropdown-item>
             <b-dropdown-item v-if="canSendToCqt(item)" class="text-center" href="#" @click.prevent="sendToCqt(item)">
-              {{ Number(item.status) === 2 ? 'Gửi lại CQT' : 'Gửi CQT' }}
+              {{ Number(item.status) === 2 ? $t('vatInvoiceList.resendTaxAuthority') : $t('vatInvoiceList.sendTaxAuthority') }}
             </b-dropdown-item>
-            <b-dropdown-item v-if="Number(item.status) === 3" class="text-center" href="#" @click.prevent="sendMail(item)">Gửi mail</b-dropdown-item>
-            <b-dropdown-item v-if="Number(item.status) > 1" class="text-center" href="#" @click.prevent="viewHistory(item)">Lịch sử truyền nhận</b-dropdown-item>
-            <b-dropdown-item v-if="Number(item.status) > 2" class="text-center" href="#" @click.prevent="createErrorMessage(item)">Lập TB sai sót</b-dropdown-item>
+            <b-dropdown-item v-if="Number(item.status) === 3" class="text-center" href="#" @click.prevent="sendMail(item)">{{ $t('vatInvoiceList.sendEmail') }}</b-dropdown-item>
+            <b-dropdown-item v-if="Number(item.status) > 1" class="text-center" href="#" @click.prevent="viewHistory(item)">{{ $t('vatInvoiceList.transmissionHistory') }}</b-dropdown-item>
+            <b-dropdown-item v-if="Number(item.status) > 2" class="text-center" href="#" @click.prevent="createErrorMessage(item)">{{ $t('vatInvoiceList.createErrorNotice') }}</b-dropdown-item>
 
-            <b-dropdown-item v-if="Number(item.status) === 0" class="text-center text-danger" href="#" @click.prevent="deleteItem(item)">Xóa hóa đơn</b-dropdown-item>
+            <b-dropdown-item v-if="Number(item.status) === 0" class="text-center text-danger" href="#" @click.prevent="deleteItem(item)">{{ $t('vatInvoiceList.deleteInvoice') }}</b-dropdown-item>
           </b-dropdown>
         </template>
       </b-table>
@@ -197,7 +197,7 @@
       id="modalVatInvoice"
       size="lg"
       :no-close-on-esc="false"
-      title="Xem hóa đơn"
+      :title="$t('vatInvoiceList.viewInvoice')"
       body-class="invoice-preview-body"
     >
       <iframe
@@ -208,25 +208,25 @@
       ></iframe>
       <template #modal-footer>
         <div class="modal-footer-spread">
-          <b-button variant="light" size="sm" @click="closeModal('modalVatInvoice')">Đóng</b-button>
+          <b-button variant="light" size="sm" @click="closeModal('modalVatInvoice')">{{ $t('common.close') }}</b-button>
           <div class="modal-footer-actions">
             <b-dropdown
               id="ddown-right-vat"
-              text="Tải xuống"
+              :text="$t('vatInvoiceList.download')"
               extra-toggle-classes="nav-link-custom"
               variant="success"
               size="sm"
             >
               <b-dropdown-item :href="invoicePublicUrl(iframe.lookup_code, '/download-pdf')">
-                <i class="fas fa-file-pdf mr-1"></i> Tải PDF
+                <i class="fas fa-file-pdf mr-1"></i> {{ $t('vatInvoiceList.downloadPdf') }}
               </b-dropdown-item>
               <b-dropdown-item :href="invoicePublicUrl(iframe.lookup_code, '/download-xml')">
-                <i class="fas fa-file-code mr-1"></i> Tải XML
+                <i class="fas fa-file-code mr-1"></i> {{ $t('vatInvoiceList.downloadXml') }}
               </b-dropdown-item>
             </b-dropdown>
 
             <b-button variant="info" size="sm" @click="print(iframe.lookup_code)">
-              <i class="fas fa-print mr-1"></i> In hóa đơn
+              <i class="fas fa-print mr-1"></i> {{ $t('vatInvoiceList.print') }}
             </b-button>
           </div>
         </div>
@@ -234,16 +234,16 @@
     </b-modal>
 
     <!-- Hộp thoại lịch sử -->
-    <b-modal ref="historyModal" size="lg" title="Lịch sử truyền nhận" hide-header-close>
+    <b-modal ref="historyModal" size="lg" :title="$t('vatInvoiceList.transmissionHistory')" hide-header-close>
       <div>
-        <b-table-simple class="modal-history-table" bordered small responsive show-empty :busy="historyBusy" empty-text="Không có dữ liệu">
+        <b-table-simple class="modal-history-table" bordered small responsive show-empty :busy="historyBusy" :empty-text="$t('common.noData')">
           <b-thead>
             <b-tr>
               <b-th class="text-center modal-history-col-index">STT</b-th>
-              <b-th class="modal-history-col-title">Tiêu đề</b-th>
-              <b-th>Mô tả</b-th>
-              <b-th class="modal-history-col-user">Người thao tác</b-th>
-              <b-th class="modal-history-col-date">Ngày thực hiện</b-th>
+              <b-th class="modal-history-col-title">{{ $t('vatInvoiceList.historyTitle') }}</b-th>
+              <b-th>{{ $t('vatInvoiceList.historyDescription') }}</b-th>
+              <b-th class="modal-history-col-user">{{ $t('vatInvoiceList.historyUser') }}</b-th>
+              <b-th class="modal-history-col-date">{{ $t('vatInvoiceList.historyDate') }}</b-th>
             </b-tr>
           </b-thead>
           <b-tbody>
@@ -255,14 +255,14 @@
               <b-td>{{ formatDateTime(row.created_at || row.createdAt) }}</b-td>
             </b-tr>
             <b-tr v-if="!historyRows || historyRows.length === 0">
-              <b-td colspan="5" class="text-center">Không có dữ liệu</b-td>
+              <b-td colspan="5" class="text-center">{{ $t('common.noData') }}</b-td>
             </b-tr>
           </b-tbody>
         </b-table-simple>
       </div>
       <template #modal-footer>
         <div class="modal-footer-actions">
-          <b-button size="sm" variant="light" @click="$refs.historyModal.hide()">Đóng</b-button>
+          <b-button size="sm" variant="light" @click="$refs.historyModal.hide()">{{ $t('common.close') }}</b-button>
         </div>
       </template>
     </b-modal>
@@ -274,37 +274,37 @@
       :no-close-on-esc="false"
       :hide-header="false"
       :busy="mail.loading"
-      title="Gửi thông báo phát hành hóa đơn"
+      :title="$t('vatInvoiceList.emailNoticeTitle')"
     >
       <div v-if="mail.invoice">
         <b-alert show variant="light" class="py-2">
           <div class="d-flex flex-column small">
-            <div><b>Ký hiệu:</b> <code>{{ mail.invoice.formSerial || '—' }}</code></div>
-            <div><b>Số hóa đơn:</b> {{ mail.invoice.no || '—' }}</div>
-            <div><b>Ngày lập:</b> {{ formatDate(mail.invoice.dateExport) }}</div>
-            <div><b>Tổng tiền:</b> {{ formatCurrency(mail.invoice.amount) }}</div>
+            <div><b>{{ $t('vatInvoiceList.serial') }}:</b> <code>{{ mail.invoice.formSerial || '—' }}</code></div>
+            <div><b>{{ $t('vatInvoiceList.invoiceNumber') }}:</b> {{ mail.invoice.no || '—' }}</div>
+            <div><b>{{ $t('vatInvoiceList.issueDate') }}:</b> {{ formatDate(mail.invoice.dateExport) }}</div>
+            <div><b>{{ $t('vatInvoiceList.totalAmount') }}:</b> {{ formatCurrency(mail.invoice.amount) }}</div>
           </div>
         </b-alert>
       </div>
 
       <b-form @submit.prevent="confirmSendEmail">
-        <b-form-group label="Tên người nhận" label-for="mailName" :state="mail.errors.name === null">
+        <b-form-group :label="$t('vatInvoiceList.recipientName')" label-for="mailName" :state="mail.errors.name === null">
           <b-form-input
             id="mailName"
             v-model.trim="mail.name"
             :state="mail.errors.name === null"
-            placeholder="Nhập tên người nhận"
+            :placeholder="$t('vatInvoiceList.recipientNamePlaceholder')"
             autocomplete="name"
           />
           <b-form-invalid-feedback v-if="mail.errors.name">{{ mail.errors.name }}</b-form-invalid-feedback>
         </b-form-group>
 
-        <b-form-group label="Email người nhận" label-for="mailEmail" :state="mail.errors.email === null">
+        <b-form-group :label="$t('vatInvoiceList.recipientEmail')" label-for="mailEmail" :state="mail.errors.email === null">
           <b-form-input
             id="mailEmail"
             v-model.trim="mail.email"
             :state="mail.errors.email === null"
-            placeholder="Nhập email người nhận"
+            :placeholder="$t('vatInvoiceList.recipientEmailPlaceholder')"
             type="email"
             autocomplete="email"
           />
@@ -315,12 +315,12 @@
       <template #modal-footer>
         <div class="d-flex align-items-center w-100 justify-content-between">
           <div>
-            <b-button variant="light" size="sm" @click="closeModal('modalSendEmail')" :disabled="mail.loading">Đóng</b-button>
+          <b-button variant="light" size="sm" @click="closeModal('modalSendEmail')" :disabled="mail.loading">{{ $t('common.close') }}</b-button>
           </div>
           <div>
             <b-button variant="primary" size="sm" @click="confirmSendEmail" :disabled="mail.loading">
               <b-spinner small v-if="mail.loading" class="mr-2"/>
-              Gửi
+              {{ $t('vatInvoiceList.send') }}
             </b-button>
           </div>
         </div>
@@ -378,27 +378,27 @@ export default {
       dateFormatOptions: { year: 'numeric', month: '2-digit', day: '2-digit' },
       fields: [
         { key: 'select', label: '', thStyle: { width: '3%' }, tdClass: 'text-center' },
-        { key: 'index', label: 'STT', thStyle: { width: '4%' } },
-        { key: 'form_serial', label: 'Ký hiệu', thStyle: { width: '9%' } },
-        { key: 'no', label: 'Số', thStyle: { width: '6%' } },
-        { key: 'date_export', label: 'Ngày lập', thStyle: { width: '8%' } },
-        { key: 'lookup_code', label: 'Mã tra cứu', thStyle: { width: '9%' } },
-        { key: 'customer_or_cqt', label: 'Khách hàng / Mã CQT', thStyle: { width: '18%' } },
-        { key: 'amount', label: 'Tổng tiền', thStyle: { width: '9%' }, tdClass: 'text-right' },
-        { key: 'username', label: 'Người phát hành', thStyle: { width: '11%' } },
-        { key: 'status', label: 'Trạng thái', thStyle: { width: '10%' } },
-        { key: 'invoice_relation', label: 'Loại hóa đơn', thStyle: { width: '8%' } },
-        { key: 'option', label: 'Chức năng', thStyle: { width: '8%' } },
+        { key: 'index', label: this.$t('vatInvoiceList.columns.index'), thStyle: { width: '4%' } },
+        { key: 'form_serial', label: this.$t('vatInvoiceList.columns.serial'), thStyle: { width: '9%' } },
+        { key: 'no', label: this.$t('vatInvoiceList.columns.number'), thStyle: { width: '6%' } },
+        { key: 'date_export', label: this.$t('vatInvoiceList.columns.issueDate'), thStyle: { width: '8%' } },
+        { key: 'lookup_code', label: this.$t('vatInvoiceList.columns.lookupCode'), thStyle: { width: '9%' } },
+        { key: 'customer_or_cqt', label: this.$t('vatInvoiceList.columns.customerTaxAuthority'), thStyle: { width: '18%' } },
+        { key: 'amount', label: this.$t('vatInvoiceList.columns.total'), thStyle: { width: '9%' }, tdClass: 'text-right' },
+        { key: 'username', label: this.$t('vatInvoiceList.columns.issuer'), thStyle: { width: '11%' } },
+        { key: 'status', label: this.$t('vatInvoiceList.columns.status'), thStyle: { width: '10%' } },
+        { key: 'invoice_relation', label: this.$t('vatInvoiceList.columns.relation'), thStyle: { width: '8%' } },
+        { key: 'option', label: this.$t('vatInvoiceList.columns.actions'), thStyle: { width: '8%' } },
       ],
       statusOptions: [
-        { value: 0, text: 'Mới khởi tạo' },
-        { value: 1, text: 'Đã ký' },
-        { value: 2, text: 'Đã gửi thuế' },
-        { value: 3, text: 'Đã phát hành' },
-        { value: 4, text: 'Bị thay thế' },
-        { value: 5, text: 'Bị điều chỉnh' },
-        { value: 6, text: 'Đã hủy' },
-        { value: 7, text: 'Không đủ điều kiện' },
+        { value: 0, text: this.$t('vatInvoiceList.statuses.draft') },
+        { value: 1, text: this.$t('vatInvoiceList.statuses.signed') },
+        { value: 2, text: this.$t('vatInvoiceList.statuses.sentTax') },
+        { value: 3, text: this.$t('vatInvoiceList.statuses.issued') },
+        { value: 4, text: this.$t('vatInvoiceList.statuses.replaced') },
+        { value: 5, text: this.$t('vatInvoiceList.statuses.adjusted') },
+        { value: 6, text: this.$t('vatInvoiceList.statuses.cancelled') },
+        { value: 7, text: this.$t('vatInvoiceList.statuses.ineligible') },
       ],
       pollTimers: {},
       pollAttempts: {},
@@ -570,14 +570,14 @@ export default {
     statusText (s) {
       const v = Number(s)
       switch (v) {
-        case 0: return 'Mới khởi tạo'
-        case 1: return 'Đã ký'
-        case 2: return 'Đã gửi thuế'
-        case 3: return 'Đã phát hành'
-        case 4: return 'Bị thay thế'
-        case 5: return 'Bị điều chỉnh'
-        case 6: return 'Đã hủy'
-        case 7: return 'Không đủ điều kiện'
+        case 0: return this.$t('vatInvoiceList.statuses.draft')
+        case 1: return this.$t('vatInvoiceList.statuses.signed')
+        case 2: return this.$t('vatInvoiceList.statuses.sentTax')
+        case 3: return this.$t('vatInvoiceList.statuses.issued')
+        case 4: return this.$t('vatInvoiceList.statuses.replaced')
+        case 5: return this.$t('vatInvoiceList.statuses.adjusted')
+        case 6: return this.$t('vatInvoiceList.statuses.cancelled')
+        case 7: return this.$t('vatInvoiceList.statuses.ineligible')
         default: return '—'
       }
     },
@@ -602,25 +602,25 @@ export default {
     relationColumnText (item) {
       const type = Number(item?.invoiceType || 0)
       const status = Number(item?.status)
-      if (status === 4) return 'Bị thay'
-      if (status === 5) return 'Bị ĐC'
+      if (status === 4) return this.$t('vatInvoiceList.relations.replacedShort')
+      if (status === 5) return this.$t('vatInvoiceList.relations.adjustedShort')
       const no = item?.referenceNo || item?.referenceId || ''
       const suffix = no ? ` #${no}` : ''
-      if (type === 1) return `Thay${suffix}`
+      if (type === 1) return `${this.$t('vatInvoiceList.relations.replaceShort')}${suffix}`
       if (type === 2) return `${this.adjustTypeShort(item?.invoiceTypeAdjust)}${suffix}`
-      return 'Gốc'
+      return this.$t('vatInvoiceList.relations.originalShort')
     },
     relationTitle (item) {
       const type = Number(item?.invoiceType || 0)
       const status = Number(item?.status)
       const no = item?.referenceNo || item?.referenceId || ''
       const serial = `${item?.referenceFormCode || ''}${item?.referenceSerial || ''}`
-      const suffix = [no ? `số ${no}` : '', serial ? `ký hiệu ${serial}` : ''].filter(Boolean).join(', ')
-      if (status === 4) return 'Hóa đơn gốc đã bị thay thế'
-      if (status === 5) return 'Hóa đơn gốc đã bị điều chỉnh'
-      if (type === 1) return suffix ? `Hóa đơn thay thế cho ${suffix}` : 'Hóa đơn thay thế'
-      if (type === 2) return suffix ? `Hóa đơn điều chỉnh cho ${suffix}` : 'Hóa đơn điều chỉnh'
-      return 'Hóa đơn gốc'
+      const suffix = [no ? `${this.$t('vatInvoiceList.relations.numberPrefix')} ${no}` : '', serial ? `${this.$t('vatInvoiceList.relations.serialPrefix')} ${serial}` : ''].filter(Boolean).join(', ')
+      if (status === 4) return this.$t('vatInvoiceList.relations.originalReplaced')
+      if (status === 5) return this.$t('vatInvoiceList.relations.originalAdjusted')
+      if (type === 1) return suffix ? this.$t('vatInvoiceList.relations.replacementFor', { suffix }) : this.$t('vatInvoiceList.relations.replacement')
+      if (type === 2) return suffix ? this.$t('vatInvoiceList.relations.adjustmentFor', { suffix }) : this.$t('vatInvoiceList.relations.adjustment')
+      return this.$t('vatInvoiceList.relations.original')
     },
     relationVariant (item) {
       const type = Number(item?.invoiceType || 0)
@@ -633,10 +633,10 @@ export default {
     },
     adjustTypeShort (type) {
       const v = Number(type)
-      if (v === 1) return 'ĐC tăng'
-      if (v === 2) return 'ĐC giảm'
-      if (v === 3) return 'ĐC TT'
-      return 'Điều chỉnh'
+      if (v === 1) return this.$t('vatInvoiceList.relations.increase')
+      if (v === 2) return this.$t('vatInvoiceList.relations.decrease')
+      if (v === 3) return this.$t('vatInvoiceList.relations.information')
+      return this.$t('vatInvoiceList.relations.adjustment')
     },
     usernameOf (uid) { return this.usersMap[uid] || '—' },
     formatDate (dt) { try { return (dt || '').toString().replace('T', ' ') } catch { return '—' } },

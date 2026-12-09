@@ -16,7 +16,16 @@ import 'toastr/toastr.scss'
 
 import 'vue-advanced-cropper/dist/style.css'
 
-import i18n from './i18n'
+import i18n, { translateLegacyVNode, translateLegacyText } from './i18n'
+
+const originalTextVNode = Vue.prototype._v
+Vue.prototype._v = function (text) {
+  return originalTextVNode.call(this, translateLegacyText(text, i18n.locale))
+}
+const originalRender = Vue.prototype._render
+Vue.prototype._render = function () {
+  return translateLegacyVNode(originalRender.call(this), i18n.locale)
+}
 
 import $ from 'jquery'
 import 'jquery-confirm/dist/jquery-confirm.min.css'
@@ -53,7 +62,7 @@ function bvToastContentToText(content) {
     if (content.children) return bvToastContentToText(content.children)
     return content.message || ''
   }
-  return String(content || '')
+  return translateLegacyText(String(content || ''), i18n.locale)
 }
 
 function bvToastVariantToType(variant) {
@@ -66,7 +75,7 @@ function bvToastVariantToType(variant) {
 }
 
 function bvToastTitle(type, title) {
-  if (title) return title
+  if (title) return translateLegacyText(title, i18n.locale)
   switch (type) {
     case 'success': return i18n.t('common.success')
     case 'warning': return i18n.t('common.warning')

@@ -10,6 +10,8 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.hoadon.ai.knowledge.model.*;
 import vn.hoadon.ai.knowledge.persistence.*;
 import vn.hoadon.ai.knowledge.service.*;
+import vn.hoadon.ai.service.AiFeatureSettingsService;
+import vn.hoadon.ai.service.AiServiceException;
 import vn.hoadon.controllers.base.BaseController;
 import vn.hoadon.entity.UserEntity;
 import vn.hoadon.security.UserRoles;
@@ -29,17 +31,20 @@ public class KnowledgeAdminController extends BaseController {
     private final KnowledgeMarkdownService markdownService;
     private final KnowledgeRetrievalService retrievalService;
     private final KnowledgeQuestionService questionService;
+    private final AiFeatureSettingsService settingsService;
 
     public KnowledgeAdminController(KnowledgeDocumentService documentService,
                                     KnowledgeCategoryService categoryService,
                                     KnowledgeMarkdownService markdownService,
                                     KnowledgeRetrievalService retrievalService,
-                                    KnowledgeQuestionService questionService) {
+                                    KnowledgeQuestionService questionService,
+                                    AiFeatureSettingsService settingsService) {
         this.documentService = documentService;
         this.categoryService = categoryService;
         this.markdownService = markdownService;
         this.retrievalService = retrievalService;
         this.questionService = questionService;
+        this.settingsService = settingsService;
     }
 
     @GetMapping("/documents")
@@ -179,6 +184,7 @@ public class KnowledgeAdminController extends BaseController {
     @PostMapping("/retrieve")
     public ResponseEntity<KnowledgeDtos.RetrievalResponse> retrieve(@RequestBody KnowledgeDtos.RetrievalRequest request) {
         requireAdmin();
+        requireAiEnabled();
         List<KnowledgeReference> sources = retrievalService.retrieve(request.companyId(), request.query(),
                 request.limit(), Boolean.TRUE.equals(request.externalOnly()));
         return ResponseEntity.ok(new KnowledgeDtos.RetrievalResponse(request.query(), sources));
@@ -187,6 +193,7 @@ public class KnowledgeAdminController extends BaseController {
     @PostMapping("/ask")
     public ResponseEntity<KnowledgeDtos.AnswerResponse> ask(@RequestBody KnowledgeDtos.AskRequest request) {
         UserEntity user = requireAdmin();
+        requireAiEnabled();
         Long companyId = request.companyId() == null ? user.getCompanyId() : request.companyId();
         if (companyId == null) throw new IllegalArgumentException("Tài khoản chưa có phạm vi doanh nghiệp để kiểm thử AI");
         if (!companyId.equals(user.getCompanyId())) {
@@ -231,5 +238,11 @@ public class KnowledgeAdminController extends BaseController {
             throw new AccessDeniedException("Chỉ quản trị viên hệ thống mới được quản lý thư viện tài liệu AI");
         }
         return user;
+    }
+
+    private void requireAiEnabled() {
+        if (!settingsService.isEnabled()) {
+            throw new AiServiceException("AI_DISABLED", "Chức năng AI đang tắt");
+        }
     }
 }

@@ -4,6 +4,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import vn.hoadon.entity.ErrorMessageEntity;
 import vn.hoadon.entity.FormInvoiceEntity;
 import vn.hoadon.invoice.template.catalog.InvoiceViewModelMapper;
@@ -96,8 +98,8 @@ public class ErrorMessageDocumentService {
         context.put("noticeType", String.valueOf(message.getNotificationType() == null ? 1 : message.getNotificationType()));
         context.put("noticeDate", message.getNoticeDate() == null ? "" : message.getNoticeDate().toString());
         boolean signed = message.getSignedXml() != null && !message.getSignedXml().isBlank();
-        SignatureState nnt = signatureState(xml, "NNT", signed);
-        SignatureState buyer = signatureState(xml, "NMua", signed);
+        SignatureState nnt = signatureState(xml, "NNT", signed, message.getSignatureInfo());
+        SignatureState buyer = signatureState(xml, "NMua", signed, message.getSignatureInfo());
         put(context, "noticeNntSignature", nnt);
         put(context, "noticeBuyerSignature", buyer);
         return context;
@@ -110,7 +112,7 @@ public class ErrorMessageDocumentService {
         context.put(prefix + "SignedAt", state.signedAt());
     }
 
-    private SignatureState signatureState(String xml, String role, boolean signed) {
+    private SignatureState signatureState(String xml, String role, boolean signed, String signatureInfo) {
         if (!signed) return new SignatureState(false, false, "", "");
         try {
             org.w3c.dom.Document document = InvoiceViewModelMapper.parse(xml);
@@ -118,10 +120,29 @@ public class ErrorMessageDocumentService {
             if (roots.isEmpty()) return new SignatureState(false, false, "", "");
             Element signature = roots.getFirst();
             String time = text(find(signature, List.of("Object", "SignatureProperties", "SignatureProperty", "SigningTime")));
-            return new SignatureState(true, false, "", formatSigningTime(time));
+            return new SignatureState(true, false, signatureSigner(signatureInfo), formatSigningTime(time));
         } catch (RuntimeException ex) {
             return new SignatureState(false, false, "", "");
         }
+    }
+
+    private String signatureSigner(String signatureInfo) {
+        if (signatureInfo == null || signatureInfo.isBlank()) return "";
+        String value = signatureInfo.trim();
+        if (!value.startsWith("{")) return value;
+        try {
+            JsonNode info = new ObjectMapper().readTree(value);
+            for (String key : List.of("name", "signerName", "subjectName", "commonName", "subject")) {
+                JsonNode node = info.get(key);
+                if (node != null && node.isValueNode() && !node.asText().isBlank()) return node.asText().trim();
+            }
+            JsonNode signer = info.get("signer");
+            if (signer != null && signer.isObject()) {
+                JsonNode name = signer.get("name");
+                if (name != null && name.isValueNode() && !name.asText().isBlank()) return name.asText().trim();
+            }
+        } catch (Exception ignored) { }
+        return "";
     }
 
     private static List<Element> find(Element root, List<String> path) {

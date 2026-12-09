@@ -74,18 +74,6 @@ public class ChatbotService {
         this.objectMapper = objectMapper;
     }
 
-    public ChatbotService(ChatConversationRepository conversationRepository,
-                          ChatMessageRepository messageRepository,
-                          KnowledgeRetrievalService retrievalService,
-                          KnowledgeDocumentVersionRepository versionRepository,
-                          ChatbotSafetyService safetyService,
-                          AiService aiService,
-                          AiProperties properties,
-                          ObjectMapper objectMapper) {
-        this(conversationRepository, messageRepository, retrievalService, versionRepository, safetyService,
-                aiService, null, properties, objectMapper);
-    }
-
     @Transactional(readOnly = true)
     public List<ChatbotDtos.ConversationView> conversations(long userId, long companyId) {
         ensureAvailable();
@@ -170,8 +158,8 @@ public class ChatbotService {
     }
 
     private void ensureAvailable() {
-        if (settingsService != null && !settingsService.isFeatureEnabled(AiFeature.CHATBOT)) {
-            throw new IllegalStateException("Chức năng trợ lý sử dụng hóa đơn đang tắt");
+        if (!settingsService.isEnabled()) {
+            throw new IllegalStateException("Chức năng AI đang tắt");
         }
     }
 

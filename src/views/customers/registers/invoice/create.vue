@@ -422,7 +422,7 @@
           </b-form-group>
         </b-col>
         <b-col cols="12" md="6" class="text-center">
-          <p>{{ selectedPlaceName }}, ngày {{ formatDate(new Date()) }}</p>
+          <p>{{ selectedPlaceName }}, {{ $i18n.locale === 'en' ? 'on' : 'ngày' }} {{ formatDate(new Date()) }}</p>
           <p class="text-uppercase font-weight-bold">Người Nộp thuế</p>
           <p><i>(Chữ ký số, chữ ký điện tử người nộp thuế)</i></p>
           <b-card class="text-center w-75 m-auto bg-light" :border-variant="frmData.action === 'update' ? 'success' : ''">

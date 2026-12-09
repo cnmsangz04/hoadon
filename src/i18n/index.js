@@ -3,6 +3,7 @@ import VueI18n from 'vue-i18n'
 import en from './locales/en'
 import vi from './locales/vi'
 import { LANGUAGE_STORAGE_KEY, languageInfo, languages, normalizeLanguage } from './languages'
+export { translateLegacyText, translateLegacyVNode } from './legacy-text'
 
 Vue.use(VueI18n)
 

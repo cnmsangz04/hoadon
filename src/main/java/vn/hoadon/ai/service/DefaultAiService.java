@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import vn.hoadon.ai.config.AiProperties;
 import vn.hoadon.ai.model.AiExecutionContext;
+import vn.hoadon.ai.model.AiFeature;
+import vn.hoadon.ai.model.AiFunctionCall;
 import vn.hoadon.ai.model.AiRequest;
 import vn.hoadon.ai.model.AiResponse;
 import vn.hoadon.ai.provider.AiProvider;
@@ -30,12 +32,14 @@ public class DefaultAiService implements AiService {
     private final AiScopeValidator scopeValidator;
     private final AiRateLimiter rateLimiter;
     private final AiUsageRecorder usageRecorder;
+    private final AiProviderConfigService providerConfigService;
 
     @Autowired
     public DefaultAiService(AiProperties properties, List<AiProvider> providers,
                             AiDataSanitizer dataSanitizer, AiScopeValidator scopeValidator,
                             AiRateLimiter rateLimiter,
-                            AiUsageRecorder usageRecorder, AiFeatureSettingsService settingsService) {
+                            AiUsageRecorder usageRecorder, AiFeatureSettingsService settingsService,
+                            AiProviderConfigService providerConfigService) {
         this.properties = properties;
         this.providers = indexProviders(providers);
         this.dataSanitizer = dataSanitizer;
@@ -43,12 +47,7 @@ public class DefaultAiService implements AiService {
         this.rateLimiter = rateLimiter;
         this.usageRecorder = usageRecorder;
         this.settingsService = settingsService;
-    }
-
-    public DefaultAiService(AiProperties properties, List<AiProvider> providers,
-                            AiDataSanitizer dataSanitizer, AiScopeValidator scopeValidator,
-                            AiRateLimiter rateLimiter, AiUsageRecorder usageRecorder) {
-        this(properties, providers, dataSanitizer, scopeValidator, rateLimiter, usageRecorder, null);
+        this.providerConfigService = providerConfigService;
     }
 
     @Override
@@ -58,26 +57,24 @@ public class DefaultAiService implements AiService {
         String requestId = UUID.randomUUID().toString();
         long startedAt = System.nanoTime();
         int inputCharacters = totalCharacters(request);
-        int attempts = 0;
+        int attempts = 1;
 
-        AiProviderRequest providerRequest = toProviderRequest(request);
+        AiDataSanitizer.ProtectedData protectedData = context.feature() == AiFeature.INVOICE_ASSISTANT
+                ? dataSanitizer.protect(request.prompt())
+                : new AiDataSanitizer.ProtectedData(dataSanitizer.sanitize(request.prompt()), Map.of());
+        AiProviderRequest providerRequest = toProviderRequest(request, protectedData.prompt());
         try {
-            while (true) {
-                attempts++;
-                rateLimiter.acquire(context.companyId(), estimatedInputTokens(providerRequest));
-                try {
-                    AiProviderResponse response = provider.generate(providerRequest);
-                    long durationMs = elapsedMillis(startedAt);
-                    usageRecorder.success(requestId, context, provider.name(), response,
-                            inputCharacters, durationMs, attempts);
-                    return new AiResponse(requestId, response.text(), response.structuredOutput(),
-                            response.functionCalls(), response.usage(), provider.name(), response.model(),
-                            response.finishReason());
-                } catch (AiProviderException ex) {
-                    if (!shouldRetry(ex, attempts)) throw ex;
-                    waitBeforeRetry(ex, attempts);
-                }
-            }
+            rateLimiter.acquire(context.companyId(), estimatedInputTokens(providerRequest));
+            AiProviderResponse response = provider.generate(providerRequest);
+            long durationMs = elapsedMillis(startedAt);
+            usageRecorder.success(requestId, context, provider.name(), response,
+                    inputCharacters, durationMs, attempts);
+            return new AiResponse(requestId, protectedData.restore(response.text()),
+                    protectedData.restore(response.structuredOutput()),
+                    response.functionCalls().stream().map(call ->
+                            new AiFunctionCall(call.name(), protectedData.restore(call.arguments()))).toList(),
+                    response.usage(), provider.name(), response.model(),
+                    response.finishReason());
         } catch (AiProviderException ex) {
             usageRecorder.failure(requestId, context, provider.name(), configuredModel(provider), ex.getCode(),
                     inputCharacters, elapsedMillis(startedAt), attempts);
@@ -101,13 +98,8 @@ public class DefaultAiService implements AiService {
             throw new IllegalArgumentException("Yêu cầu AI không hợp lệ");
         }
         scopeValidator.validate(context);
-        if (!(settingsService == null ? properties.isEnabled() : settingsService.isEnabled())) {
+        if (!settingsService.isEnabled()) {
             throw new AiServiceException("AI_DISABLED", "Chức năng AI đang tắt");
-        }
-        if (!(settingsService == null
-                ? properties.isFeatureEnabled(context.feature())
-                : settingsService.isFeatureEnabled(context.feature()))) {
-            throw new AiServiceException("AI_FEATURE_DISABLED", "Chức năng AI này đang tắt");
         }
         if (totalCharacters(request) > Math.max(1, properties.getMaxInputChars())) {
             throw new AiServiceException("AI_INPUT_TOO_LARGE", "Nội dung vượt quá giới hạn xử lý AI");
@@ -115,7 +107,7 @@ public class DefaultAiService implements AiService {
     }
 
     private AiProvider selectedProvider() {
-        String configured = normalize(properties.getProvider());
+        String configured = normalize(providerConfigService.provider());
         AiProvider provider = providers.get(configured);
         if (provider == null) {
             throw new AiServiceException("AI_PROVIDER_UNKNOWN", "Nhà cung cấp AI chưa được hỗ trợ");
@@ -126,39 +118,18 @@ public class DefaultAiService implements AiService {
         return provider;
     }
 
-    private AiProviderRequest toProviderRequest(AiRequest request) {
+    private AiProviderRequest toProviderRequest(AiRequest request, String prompt) {
         int configuredMax = Math.max(1, properties.getDefaultMaxOutputTokens());
         int requestedMax = request.maxOutputTokens() == null ? configuredMax : request.maxOutputTokens();
         int maxOutputTokens = Math.min(requestedMax, configuredMax);
         return new AiProviderRequest(
                 dataSanitizer.sanitize(request.systemInstruction()),
-                dataSanitizer.sanitize(request.prompt()),
+                prompt,
                 request.responseJsonSchema(),
                 request.functions(),
                 maxOutputTokens,
                 request.temperature()
         );
-    }
-
-    private boolean shouldRetry(AiProviderException ex, int attempts) {
-        return ex.isRetryable() && attempts < Math.max(1, properties.getRetry().getMaxAttempts());
-    }
-
-    private void waitBeforeRetry(AiProviderException ex, int attempts) {
-        long initial = Math.max(0, properties.getRetry().getInitialDelayMs());
-        long configuredMax = Math.max(initial, properties.getRetry().getMaxDelayMs());
-        long exponential = initial;
-        for (int i = 1; i < attempts && exponential < configuredMax; i++) {
-            exponential = Math.min(configuredMax, exponential * 2);
-        }
-        long delay = Math.min(configuredMax, Math.max(exponential, ex.getRetryAfterMs()));
-        if (delay <= 0) return;
-        try {
-            Thread.sleep(delay);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new AiServiceException("AI_INTERRUPTED", "Yêu cầu AI đã bị gián đoạn", interrupted);
-        }
     }
 
     private int totalCharacters(AiRequest request) {
