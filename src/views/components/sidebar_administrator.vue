@@ -2,14 +2,12 @@
   <div class="sidebar">
     <div class="sidebar-inner">
 
-      <!-- Biểu trưng -->
       <div class="brand">
         <router-link class="brand-link" to="/">
           <img class="logo" :src="logoSrc" alt="logo" />
         </router-link>
       </div>
 
-      <!-- Trình đơn -->
       <nav class="menu">
         <ul>
           <li v-for="(item, index) in menu" :key="index" :class="{
@@ -18,7 +16,6 @@
             active: isActive(item),
           }">
 
-            <!-- Trình đơn có con -->
             <template v-if="item.children">
               <a href="#" class="menu-item" @click.prevent="toggle(index)">
                 <i :class="item.icon"></i>
@@ -39,7 +36,6 @@
 
             </template>
 
-            <!-- Trình đơn không con -->
             <template v-else>
               <router-link class="menu-item" :to="item.to">
                 <i :class="item.icon"></i>
@@ -86,6 +82,7 @@ export default {
         { titleKey: 'emailTemplates', icon: 'fas fa-envelope', to: '/administrator/email-template/list' },
         { titleKey: 'mailHistory', icon: 'fas fa-history', to: '/administrator/email/mail-history' },
         { titleKey: 'systemLogs', icon: 'fas fa-file-alt', to: '/administrator/logs' },
+        { titleKey: 'software', icon: 'fas fa-file-download', to: '/administrator/software' },
         {
           titleKey: 'aiKnowledge',
           icon: 'fas fa-brain',
@@ -122,7 +119,6 @@ export default {
     }
   },
   watch: {
-    // Theo dõi thay đổi thông tin công ty để cập nhật logo
     '$app.info.company.logo': {
       handler() {
         this.$forceUpdate()
@@ -132,7 +128,6 @@ export default {
   },
 
   mounted() {
-    // Mở nhóm menu cha nếu đang ở route con
     this.menu.forEach((item, idx) => {
       if (item.children && this.isActive(item)) this.openIndex = idx;
     });
@@ -149,10 +144,8 @@ export default {
     isActive(item) {
       if (!item) return false;
 
-      // Active nếu route = item.to (không trùng prefix nữa)
       if (item.to) return this.$route.path === item.to;
 
-      // Nếu là cha => active nếu 1 trong child match URL
       if (item.children) {
         return item.children.some(c => this.$route.path === c.to);
       }
@@ -241,7 +234,6 @@ export default {
   text-align: center;
 }
 
-/* Hiển thị icon của mục con nếu có */
 .sub li a i {
   width: 16px;
   text-align: center;

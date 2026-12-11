@@ -45,6 +45,7 @@ public class MailJobAdminController extends BaseController {
     @GetMapping
     public ResponseEntity<?> list(@RequestParam(name = "q", required = false) String q,
                                   @RequestParam(name = "status", required = false) String status,
+                                  @RequestParam(name = "companyId", required = false) Long companyId,
                                   @RequestParam(name = "page", defaultValue = "1") int page,
                                   @RequestParam(name = "size", defaultValue = "10") int size) {
         permission("admin-mail-job-list");
@@ -54,7 +55,7 @@ public class MailJobAdminController extends BaseController {
         String keyword = q == null || q.trim().isEmpty() ? null : q.trim();
         String statusFilter = status == null || status.trim().isEmpty() ? null : status.trim();
 
-        Page<MailJobEntity> result = mailJobRepository.searchAllHistory(statusFilter, keyword, pageable);
+        Page<MailJobEntity> result = mailJobRepository.searchAllHistory(companyId, statusFilter, keyword, pageable);
         List<Map<String, Object>> items = new ArrayList<>();
         for (MailJobEntity job : result.getContent()) {
             items.add(toRow(job));

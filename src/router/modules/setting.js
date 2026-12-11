@@ -42,6 +42,12 @@ export default {
 	  name: 'setting-security-ip',
 	  component: () => import('../../views/settings/security/ip.vue'),
 	  meta: { requiresUser: true, title: 'Bảo mật bằng IP' }
+	},
+	{
+	  path: 'software',
+	  name: 'setting-software',
+	  component: () => import('../../views/settings/software.vue'),
+	  meta: { requiresUser: true, title: 'Phần mềm ký số' }
 	}
   ]
 }

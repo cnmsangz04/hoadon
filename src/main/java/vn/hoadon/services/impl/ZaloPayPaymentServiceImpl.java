@@ -59,23 +59,29 @@ public class ZaloPayPaymentServiceImpl implements ZaloPayPaymentService {
         params.put("description", firstNotBlank(request.description(), "Thanh toán gói hóa đơn"));
         params.put("bank_code", bankCode);
         params.put("mac", hmacSha256(properties.getKey1(), data));
-        if (!isBlank(request.redirectUrl())) {
-            params.put("redirect_url", request.redirectUrl().trim());
-        }
         if (!isBlank(request.callbackUrl())) {
             params.put("callback_url", request.callbackUrl().trim());
         }
 
         Map<String, Object> responseBody = postForm(properties.getCreateOrderUrl(), params, "ZaloPay tạo đơn");
         int returnCode = toInt(firstValue(responseBody, "return_code", "returncode"), -1);
-        String message = firstNotBlank(
+        String returnMessage = firstNotBlank(
                 value(responseBody, "return_message"),
-                value(responseBody, "returnmessage"),
+                value(responseBody, "returnmessage")
+        );
+        String subReturnMessage = firstNotBlank(
                 value(responseBody, "sub_return_message"),
                 value(responseBody, "subreturnmessage")
         );
         if (returnCode != 1) {
-            throw new IllegalStateException("ZaloPay từ chối tạo giao dịch: " + firstNotBlank(message, "return_code=" + returnCode));
+            String subReturnCode = firstNotBlank(
+                    value(responseBody, "sub_return_code"),
+                    value(responseBody, "subreturncode")
+            );
+            String codes = "return_code=" + returnCode
+                    + (subReturnCode.isBlank() ? "" : ", sub_return_code=" + subReturnCode);
+            throw new IllegalStateException("ZaloPay từ chối tạo giao dịch (" + codes + "): "
+                    + firstNotBlank(subReturnMessage, returnMessage, "Lỗi không xác định"));
         }
 
         String payUrl = firstNotBlank(
@@ -94,7 +100,7 @@ public class ZaloPayPaymentServiceImpl implements ZaloPayPaymentService {
                         value(responseBody, "zptranstoken"),
                         value(responseBody, "order_token")
                 ),
-                firstNotBlank(message, "Đã tạo giao dịch ZaloPay"),
+                firstNotBlank(subReturnMessage, returnMessage, "Đã tạo giao dịch ZaloPay"),
                 returnCode,
                 responseBody
         );

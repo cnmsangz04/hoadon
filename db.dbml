@@ -14,6 +14,10 @@ TableGroup reference_data {
   telegram_configs
 }
 
+TableGroup software_distribution {
+  signing_softwares
+}
+
 TableGroup company_accounts {
   companies
   users
@@ -626,6 +630,27 @@ Table telegram_configs {
   updated_at datetime2
 }
 
+Table signing_softwares {
+  id bigint [pk, increment]
+  company_id bigint [not null]
+  name nvarchar(255) [not null]
+  software_version nvarchar(100)
+  description nvarchar(1000)
+  file_name nvarchar(255) [not null]
+  file_url nvarchar(500) [not null]
+  file_extension nvarchar(20) [not null]
+  file_size bigint [not null]
+  status int [not null]
+  created_by bigint
+  created_at datetime2 [not null]
+  updated_at datetime2 [not null]
+
+  indexes {
+    (company_id, file_name) [unique, name: 'UX_signing_softwares_company_file']
+    (company_id, status, created_at) [name: 'IX_signing_softwares_company_status']
+  }
+}
+
 Table daily_invoice_report_configs {
   id int [pk, increment]
   report_enabled bit [not null]
@@ -638,6 +663,8 @@ Table daily_invoice_report_configs {
 }
 
 Ref: users.company_id > companies.id
+Ref: signing_softwares.company_id > companies.id
+Ref: signing_softwares.created_by > users.id
 Ref: companies.tax_authority_id > tax_authorities.id
 Ref: companies.tax_authority_city_id > tax_authorities.id
 Ref: company_allowed_ips.company_id > companies.id

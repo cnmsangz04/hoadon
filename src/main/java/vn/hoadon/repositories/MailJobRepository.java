@@ -11,10 +11,6 @@ import java.util.List;
 
 public interface MailJobRepository extends JpaRepository<MailJobEntity, Long> {
 
-    /**
-     * Lấy các job còn pending: chưa thất bại, chưa được reserved, đến giờ xử lý.
-     * Sắp xếp theo createdAt ASC để xử lý theo thứ tự vào trước ra trước.
-     */
     @Query("SELECT j FROM MailJobEntity j " +
            "WHERE j.failed = false " +
            "  AND j.reservedAt IS NULL " +
@@ -40,12 +36,14 @@ public interface MailJobRepository extends JpaRepository<MailJobEntity, Long> {
                                       Pageable pageable);
 
     @Query("SELECT j FROM MailJobEntity j " +
-           "WHERE (:status IS NULL OR j.status = :status) " +
+           "WHERE (:companyId IS NULL OR j.companyId = :companyId) " +
+           "  AND (:status IS NULL OR j.status = :status) " +
            "  AND (:q IS NULL OR LOWER(COALESCE(j.toEmail, '')) LIKE LOWER(CONCAT('%', :q, '%')) " +
            "       OR LOWER(COALESCE(j.toName, '')) LIKE LOWER(CONCAT('%', :q, '%')) " +
            "       OR LOWER(COALESCE(j.subject, '')) LIKE LOWER(CONCAT('%', :q, '%')) " +
            "       OR LOWER(COALESCE(j.templateKey, '')) LIKE LOWER(CONCAT('%', :q, '%'))) ")
-    Page<MailJobEntity> searchAllHistory(@Param("status") String status,
+    Page<MailJobEntity> searchAllHistory(@Param("companyId") Long companyId,
+                                         @Param("status") String status,
                                          @Param("q") String q,
                                          Pageable pageable);
 }

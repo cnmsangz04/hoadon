@@ -8,13 +8,13 @@ import org.springframework.stereotype.Component;
 public class ZaloPayProperties {
 
     private boolean enabled = true;
-    private String appId = "2553";
+    private String appId = "2554";
     private String key1 = "";
     private String key2 = "";
     private String createOrderUrl = "https://sb-openapi.zalopay.vn/v2/create";
     private String queryOrderUrl = "https://sb-openapi.zalopay.vn/v2/query";
     private String bankListUrl = "https://sbgateway.zalopay.vn/api/getlistmerchantbanks";
-    private String bankListAppId = "2553";
+    private String bankListAppId = "2554";
     private String bankListKey1 = "";
     private String redirectUrl = "";
     private String callbackUrl = "";

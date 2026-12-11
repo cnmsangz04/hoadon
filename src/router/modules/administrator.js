@@ -82,6 +82,12 @@
       meta: { requiresAdmin: true, title: "Log hệ thống" },
     },
     {
+      path: "software",
+      name: "admin-software",
+      component: () => import("../../views/administrators/software.vue"),
+      meta: { requiresAdmin: true, title: "Phần mềm ký số" },
+    },
+    {
       path: "ai/knowledge",
       name: "admin-ai-knowledge",
       component: () => import("../../views/administrators/ai/knowledge.vue"),

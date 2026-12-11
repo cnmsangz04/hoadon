@@ -2,14 +2,12 @@
   <div class="sidebar">
     <div class="sidebar-inner">
 
-      <!-- Biểu trưng -->
       <div class="brand">
         <router-link class="brand-link" to="/">
           <img class="logo" :src="logoSrc" alt="logo" />
         </router-link>
       </div>
 
-      <!-- Trình đơn -->
       <nav class="menu">
         <ul>
           <li
@@ -22,7 +20,6 @@
             }"
           >
 
-            <!-- Trình đơn có con -->
             <template v-if="item.children">
               <a href="#" class="menu-item" @click.prevent="toggle(index)">
                 <i :class="item.icon"></i>
@@ -40,7 +37,6 @@
 
             </template>
 
-            <!-- Trình đơn không con -->
             <template v-else>
               <router-link class="menu-item" :to="item.to">
                 <i :class="item.icon"></i>
@@ -67,7 +63,6 @@ export default {
   data() {
     return {
       openIndex: null,
-      // Menu luôn hiển thị; quyền thao tác được backend kiểm tra theo từng API.
       menu: [
         { titleKey: 'home', icon: 'fas fa-home', to: '/' },
         { titleKey: 'account', icon: 'fas fa-user-cog', to: '/setting/account/list' },
@@ -81,6 +76,7 @@ export default {
             { titleKey: 'ipSecurity', to: '/setting/security/ip' }
           ]
         },
+        { titleKey: 'software', icon: 'fas fa-file-download', to: '/setting/software' },
         { titleKey: 'loginHistory', icon: 'fas fa-history', to: '/setting/login-history/list' }
       ]
     };
@@ -96,7 +92,6 @@ export default {
     }
   },
   watch: {
-    // Theo dõi thay đổi thông tin công ty để cập nhật logo
     '$app.info.company.logo': {
       handler() {
         this.$forceUpdate()
@@ -106,7 +101,6 @@ export default {
   },
 
   mounted() {
-    // Mở nhóm menu cha nếu đang ở route con
     this.menu.forEach((item, idx) => {
       if (item.children && this.isActive(item)) this.openIndex = idx;
     });

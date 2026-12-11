@@ -10,7 +10,7 @@
 
     <b-card class="mb-3 shadow-sm">
       <b-row>
-        <b-col md="5" class="mb-2">
+        <b-col md="4" class="mb-2">
           <b-input-group>
             <b-input-group-prepend is-text>
               <i class="fas fa-search text-muted"></i>
@@ -23,9 +23,18 @@
           </b-input-group>
         </b-col>
         <b-col md="3" class="mb-2">
+          <v-select
+            v-model="filters.companyId"
+            :options="companyOptions"
+            label="label"
+            :reduce="company => company.value"
+            placeholder="Tất cả công ty"
+          />
+        </b-col>
+        <b-col md="2" class="mb-2">
           <b-form-select v-model="filters.status" :options="statusOptions" />
         </b-col>
-        <b-col md="4" class="mb-2 text-md-right">
+        <b-col md="3" class="mb-2 text-md-right">
           <b-button size="sm" variant="primary" class="mr-2" @click="applyFilters">
             <i class="fas fa-filter mr-1"></i>
             Áp dụng
@@ -148,8 +157,10 @@ export default {
       selected: {},
       filters: {
         keyword: '',
+        companyId: null,
         status: null,
       },
+      companyOptions: [],
       statusOptions: [
         { value: null, text: 'Tất cả trạng thái' },
         { value: 'queued', text: 'Chờ gửi' },
@@ -183,6 +194,7 @@ export default {
   },
   mounted() {
     this.fetchList()
+    this.loadCompanies()
   },
   methods: {
     async fetchList() {
@@ -193,6 +205,7 @@ export default {
             page: this.list.current_page,
             size: this.list.per_page,
             q: this.filters.keyword || undefined,
+            companyId: this.filters.companyId || undefined,
             status: this.filters.status || undefined,
           },
         })
@@ -222,8 +235,22 @@ export default {
       this.fetchList()
     },
     resetFilters() {
-      this.filters = { keyword: '', status: null }
+      this.filters = { keyword: '', companyId: null, status: null }
       this.applyFilters()
+    },
+    async loadCompanies() {
+      try {
+        const { data } = await axios.post('/administrator/company/list', {}, {
+          params: { page: 0, size: 5000 },
+          meta: { suppressGlobalErrorToast: true },
+        })
+        this.companyOptions = (data.content || []).map(company => ({
+          value: company.id,
+          label: company.name || `#${company.id}`,
+        }))
+      } catch {
+        this.companyOptions = []
+      }
     },
     onPageSizeChange(size) {
       this.list.per_page = Number(size) || this.list.per_page
