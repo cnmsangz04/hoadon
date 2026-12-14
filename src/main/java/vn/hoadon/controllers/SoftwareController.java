@@ -114,7 +114,7 @@ public class SoftwareController {
     public ResponseEntity<?> delete(@PathVariable Long id) throws IOException {
         requireAdmin();
         SigningSoftwareEntity entity = repository.findById(id).orElse(null);
-        if (entity == null || !COMPANY_ID.equals(entity.getCompanyId())) {
+        if (entity == null || !Long.valueOf(COMPANY_ID).equals(entity.getCompanyId())) {
             return ResponseEntity.status(404).body(Map.of("message", "Không tìm thấy phần mềm ký số"));
         }
 
