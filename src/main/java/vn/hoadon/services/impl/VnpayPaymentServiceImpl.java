@@ -13,7 +13,9 @@ import java.net.URLEncoder;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
@@ -26,6 +28,7 @@ public class VnpayPaymentServiceImpl implements VnpayPaymentService {
     private static final String VERSION = "2.1.0";
     private static final String COMMAND = "pay";
     private static final String CURRENCY = "VND";
+    private static final ZoneId VNPAY_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter VNPAY_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     private final VnpayProperties properties;
@@ -41,7 +44,7 @@ public class VnpayPaymentServiceImpl implements VnpayPaymentService {
     public CreatePaymentResponse createPaymentUrl(CreatePaymentRequest request) {
         ensureConfigured();
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = vnpayLocalTime(Instant.now());
         String returnUrl = firstNotBlank(request.returnUrl(), properties.getReturnUrl(),
                 trimTrailingSlash(backendUrl) + "/v1/invoice-packages/vnpay/return");
 
@@ -223,6 +226,10 @@ public class VnpayPaymentServiceImpl implements VnpayPaymentService {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
+    }
+
+    static LocalDateTime vnpayLocalTime(Instant instant) {
+        return LocalDateTime.ofInstant(instant, VNPAY_ZONE);
     }
 
     private record SignedQuery(String hashData, String query) {}
