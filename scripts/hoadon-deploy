@@ -84,9 +84,9 @@ mv "$new_jar" "$app_jar"
 systemctl restart hoadon
 
 health_ok=false
-for _ in $(seq 1 30); do
+for _ in $(seq 1 120); do
     if systemctl is-active --quiet hoadon \
-        && curl --fail --silent --show-error --max-time 3 "$health_url" >/dev/null; then
+        && curl --fail --silent --max-time 3 "$health_url" >/dev/null; then
         health_ok=true
         break
     fi

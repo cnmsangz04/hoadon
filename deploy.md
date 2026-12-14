@@ -58,6 +58,9 @@ Script thực hiện các bước sau:
 7. Chỉ giữ ba JAR backup gần nhất trong `/var/backups/hoadon/jars`.
 8. Khôi phục output frontend trong source và xóa thư mục `target` sau deploy.
 
+Health-check chờ tối đa khoảng bốn phút vì ứng dụng có thể cần hơn một phút
+để khởi động trên VPS.
+
 ## Git remote trên VPS
 
 Source production sử dụng host alias và deploy key chỉ đọc:
@@ -107,3 +110,17 @@ sudo /usr/local/sbin/hoadon-db-deploy
 7. Giữ ba backup rollback gần nhất tại `/var/opt/mssql/backup/hoadon/rollback`.
 
 Không đưa lệnh restore database vào script deploy hằng ngày.
+
+## Chuyển đồng thời JAR và database
+
+Khi JAR mới không thể chạy với database cũ hoặc ngược lại, chuẩn bị JAR mới
+ở `/opt/hoadon-prod/app.jar.candidate`, sau đó kiểm tra backup bằng `--check`
+và chạy:
+
+```bash
+sudo /usr/local/sbin/hoadon-db-deploy --with-jar /opt/hoadon-prod/app.jar.candidate
+```
+
+Script backup cả JAR và database hiện tại, dừng dịch vụ, thay JAR và restore
+database từ Git rồi chờ health-check. Nếu lỗi, script phục hồi cả hai bản cũ.
+Giữ file candidate cho đến khi đã xác minh ứng dụng hoạt động bình thường.

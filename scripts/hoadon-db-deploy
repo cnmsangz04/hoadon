@@ -16,13 +16,18 @@ max_rollbacks=3
 timestamp="$(date +%Y%m%d-%H%M%S)"
 import_backup="${sql_backup_dir}/from-git.${timestamp}.bak"
 rollback_backup="${rollback_dir}/before-git-restore.${timestamp}.bak"
+app_jar="/opt/hoadon-prod/app.jar"
+candidate_jar="/opt/hoadon-prod/app.jar.candidate"
+jar_backup_dir="/var/backups/hoadon/jars"
+jar_backup="${jar_backup_dir}/app.jar.before-db-restore.${timestamp}"
+new_jar="/opt/hoadon-prod/app.jar.new"
 
 if [[ "$EUID" -ne 0 ]]; then
     echo "Phải chạy script bằng sudo hoặc tài khoản root"
     exit 1
 fi
 
-if [[ "$#" -gt 1 ]]; then
+if [[ "$#" -gt 2 ]]; then
     cat <<'EOF'
 Lệnh này sẽ THAY TOÀN BỘ database production bằng file .bak mới nhất từ Git.
 
@@ -31,15 +36,26 @@ Kiểm tra an toàn, không thay database:
 
 Thay database production:
   sudo /usr/local/sbin/hoadon-db-deploy
+
+Thay database và JAR đã chuẩn bị cùng lúc:
+  sudo /usr/local/sbin/hoadon-db-deploy --with-jar /opt/hoadon-prod/app.jar.candidate
 EOF
     exit 2
 fi
 
+with_jar=false
 case "${1:-}" in
     --check)
+        [[ "$#" -eq 1 ]] || exit 2
         check_only=true
         ;;
+    --with-jar)
+        [[ "$#" -eq 2 && "$2" == "$candidate_jar" ]] || exit 2
+        check_only=false
+        with_jar=true
+        ;;
     "")
+        [[ "$#" -eq 0 ]] || exit 2
         check_only=false
         ;;
     *)
@@ -87,6 +103,11 @@ fi
 
 if [[ ! -r "$env_file" ]]; then
     echo "Không đọc được file cấu hình $env_file"
+    exit 1
+fi
+
+if [[ "$with_jar" == true && ( ! -s "$candidate_jar" || ! -f "$app_jar" ) ]]; then
+    echo "Thiếu JAR hiện tại hoặc JAR mới tại $candidate_jar"
     exit 1
 fi
 
@@ -252,9 +273,9 @@ IF DB_ID(N'${database_name}') IS NOT NULL
 
 wait_for_health() {
     local attempt
-    for attempt in $(seq 1 30); do
+    for attempt in $(seq 1 120); do
         if systemctl is-active --quiet "$app_service" \
-            && curl --fail --silent --show-error --max-time 3 "$health_url" >/dev/null; then
+            && curl --fail --silent --max-time 3 "$health_url" >/dev/null; then
             return 0
         fi
         sleep 2
@@ -286,6 +307,11 @@ rollback_after_failure() {
     systemctl stop "$app_service" || true
     set_multi_user_best_effort
 
+    if [[ "$with_jar" == true ]]; then
+        install -m 0644 "$jar_backup" "$new_jar"
+        mv "$new_jar" "$app_jar"
+    fi
+
     if restore_database "$rollback_backup" "${rollback_data_names[0]}" "${rollback_log_names[0]}"; then
         if systemctl start "$app_service" && wait_for_health; then
             echo "Đã phục hồi database trước đó từ $rollback_backup"
@@ -301,7 +327,19 @@ rollback_after_failure() {
 }
 
 echo "Đang dừng ứng dụng và thay database bằng backup từ Git..."
+if [[ "$with_jar" == true ]]; then
+    install -d -m 750 "$jar_backup_dir"
+    install -m 0644 "$app_jar" "$jar_backup"
+    install -m 0644 "$candidate_jar" "$new_jar"
+fi
 systemctl stop "$app_service"
+
+if [[ "$with_jar" == true ]]; then
+    if ! mv "$new_jar" "$app_jar"; then
+        systemctl start "$app_service" || true
+        exit 1
+    fi
+fi
 
 if ! restore_database "$import_backup" "${source_data_names[0]}" "${source_log_names[0]}"; then
     rollback_after_failure
@@ -324,6 +362,9 @@ for ((index=max_rollbacks; index<${#rollback_backups[@]}; index++)); do
 done
 
 echo "Restore database từ Git thành công"
+if [[ "$with_jar" == true ]]; then
+    echo "JAR mới đã được triển khai; JAR rollback: $jar_backup"
+fi
 echo "Git commit: $(git -C "$db_repo" rev-parse HEAD)"
 echo "Backup rollback: $rollback_backup"
 echo "Health-check: $health_url"
