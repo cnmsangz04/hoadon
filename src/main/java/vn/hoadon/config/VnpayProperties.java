@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 public class VnpayProperties {
 
     private boolean enabled = true;
-    private String payUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+    private String payUrl = "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html";
     private String tmnCode = "";
     private String hashSecret = "";
     private String returnUrl = "";
