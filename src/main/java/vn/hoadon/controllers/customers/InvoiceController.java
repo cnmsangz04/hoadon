@@ -656,9 +656,10 @@ public class InvoiceController extends BaseController {
     public static class CreateResponse { public Long id; public CreateResponse(Long id){ this.id = id; } }
     public static class UsbTokenPrepareRequest { public java.util.List<Long> ids; }
 
-    @GetMapping(value = "/{lookup}/view", produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = "/{lookup}/view", produces = {MediaType.TEXT_HTML_VALUE, MediaType.APPLICATION_PDF_VALUE})
     public ResponseEntity<?> viewByLookup(@PathVariable("lookup") String lookup,
-                                          @RequestParam(name = "taxcode", required = false) String taxcode) {
+                                          @RequestParam(name = "taxcode", required = false) String taxcode,
+                                          @RequestParam(name = "format", required = false) String format) {
         if (lookup == null || lookup.trim().isEmpty()) {
             return ResponseEntity.status(400).contentType(MediaType.TEXT_HTML).body("<html><body>Thiếu mã tra cứu</body></html>");
         }
@@ -683,6 +684,10 @@ public class InvoiceController extends BaseController {
         CompanyEntity company = resolveInvoiceCompany(inv, form);
         ResponseEntity<?> accessError = validatePublicInvoiceAccess(taxcode, company, MediaType.TEXT_HTML);
         if (accessError != null) return accessError;
+
+        if ("pdf".equalsIgnoreCase(format)) {
+            return documentBridge.pdf(documentBridge.invoice(inv.getId(), null), false, "invoice-" + lookup + ".pdf");
+        }
 
         return documentBridge.invoiceHtml(inv.getId());
     }

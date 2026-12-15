@@ -230,21 +230,29 @@ export default {
     }
   },
   created() { this.fetchList() },
+  beforeDestroy() { this.releasePreviewUrl() },
   methods: {
     closeModal(id) {
+      this.releasePreviewUrl()
       this.$root.$emit('bv::hide::modal', id)
+    },
+    releasePreviewUrl() {
+      if (this.iframe.src && this.iframe.src.startsWith('blob:')) URL.revokeObjectURL(this.iframe.src)
+      this.iframe.src = null
+      this.iframe.srcdoc = ''
     },
     async btnView(item) {
       const formId = item.form_id != null ? item.form_id : (item.id != null ? item.id : null)
       if (!formId) return false
       try {
         const { data } = await axios.get(`/form-invoices/${formId}/view`, {
-          responseType: 'text',
-          headers: { Accept: 'text/html' }
+          responseType: 'blob',
+          headers: { Accept: 'application/pdf' }
         })
+        this.releasePreviewUrl()
+        const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/pdf' })
         this.iframe.form_id = formId
-        this.iframe.src = 'about:blank'
-        this.iframe.srcdoc = data || ''
+        this.iframe.src = URL.createObjectURL(blob)
         this.$root.$emit('bv::show::modal', 'modalFormInvoice')
       } catch (e) {
         this.$bvToast && this.$bvToast.toast('Không thể xem mẫu hóa đơn này', {

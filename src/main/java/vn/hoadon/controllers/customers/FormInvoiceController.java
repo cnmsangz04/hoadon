@@ -175,7 +175,7 @@ public class FormInvoiceController extends BaseController {
         return ResponseEntity.ok(e);
     }
 
-    @GetMapping(value = "/{id}/view", produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = "/{id}/view", produces = {MediaType.TEXT_HTML_VALUE, MediaType.APPLICATION_PDF_VALUE})
     public ResponseEntity<?> viewHtml(@PathVariable Long id) {
         permission("form-invoice-list");
         UserEntity user = currentUser();
@@ -186,7 +186,7 @@ public class FormInvoiceController extends BaseController {
         if (!Objects.equals(form.getCompanyId(), user.getCompanyId()) || !Objects.equals(form.getSystem(), 0)
                 || !Objects.equals(form.getDocumentType(), TemplateDocumentType.INVOICE)) return ResponseEntity.status(403).build();
         var access = new TemplateAccess(user.getCompanyId(), user.getId(), false);
-        return documentBridge.sampleHtml(id, false, access);
+        return documentBridge.pdf(documentBridge.sample(id, false, access), false, "invoice-" + id + ".pdf");
     }
 
     @PostMapping

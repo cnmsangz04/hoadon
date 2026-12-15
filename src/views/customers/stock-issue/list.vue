@@ -566,9 +566,8 @@ export default {
       await this.ensureSellerTaxcode()
       const url = this.invoicePublicUrl(code, '/view')
       this.preview.lookupCode = code
-      this.preview.src = `${url}${
-        url.includes('?') ? '&' : '?'
-      }viewRevision=${Date.now()}`
+      const separator = url.includes('?') ? '&' : '?'
+      this.preview.src = `${url}${separator}format=pdf&viewRevision=${Date.now()}`
       this.$root.$emit('bv::show::modal', 'stockIssuePreview')
     },
     closeModal() {

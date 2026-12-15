@@ -705,7 +705,7 @@ export default {
       }
       this.iframe.lookup_code = lookupCode
       const viewUrl = this.invoicePublicUrl(lookupCode, '/view')
-      this.iframe.src = `${viewUrl}${viewUrl.includes('?') ? '&' : '?'}viewRevision=${Date.now()}`
+      this.iframe.src = `${viewUrl}${viewUrl.includes('?') ? '&' : '?'}format=pdf&viewRevision=${Date.now()}`
       this.$root.$emit('bv::show::modal', 'modalSalesInvoice')
       return false
     },
