@@ -26,10 +26,10 @@ public class FileController {
         this.documents = documents;
     }
 
-    @GetMapping(value = {"/{id}/view", "/file/{id}/view", "/{id}/view-pdf-html"}, produces = {MediaType.TEXT_HTML_VALUE, MediaType.APPLICATION_PDF_VALUE})
+    @GetMapping(value = {"/{id}/view", "/file/{id}/view", "/{id}/view-pdf-html"}, produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<?> viewHtml(@PathVariable Long id) {
         requirePublicTemplate(id);
-        return documents.pdf(documents.sample(id, true, publicAccess()), false, "invoice-" + id + ".pdf");
+        return documents.sampleHtml(id, true, publicAccess());
     }
 
     @GetMapping(value = "/{id}/download-xml", produces = MediaType.APPLICATION_XML_VALUE)

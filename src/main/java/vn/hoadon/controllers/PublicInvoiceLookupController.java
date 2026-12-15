@@ -99,14 +99,14 @@ public class PublicInvoiceLookupController {
         data.put("customerName", readCustomerName(invoice.getCustomer()));
         data.put("formCode", form != null ? form.getFormCode() : null);
         data.put("serial", form != null ? form.getSerial() : null);
-        data.put("viewUrl", publicInvoiceUrl(lookupCode, company.getTaxcode(), "/view?format=pdf"));
+        data.put("viewUrl", publicInvoiceUrl(lookupCode, company.getTaxcode(), "/view"));
         data.put("pdfUrl", publicInvoiceUrl(lookupCode, company.getTaxcode(), "/download-pdf"));
         data.put("xmlUrl", publicInvoiceUrl(lookupCode, company.getTaxcode(), "/download-xml"));
         return ResponseEntity.ok(data);
     }
 
     private String publicInvoiceUrl(String lookupCode, String sellerTaxcode, String suffix) {
-        return "/v1/invoices/" + encodePath(lookupCode) + suffix + (suffix.contains("?") ? "&" : "?") + "taxcode=" + encodeQuery(sellerTaxcode);
+        return "/v1/invoices/" + encodePath(lookupCode) + suffix + "?taxcode=" + encodeQuery(sellerTaxcode);
     }
 
     private String encodePath(String value) {

@@ -80,12 +80,12 @@ private Integer getInt(Map<String, Object> body, String key) {
         return documents.pdf(documents.sample(id, true, access), false, "invoice-" + id + ".pdf");
     }
 
-    @GetMapping(value = "/{id}/view", produces = {org.springframework.http.MediaType.TEXT_HTML_VALUE, org.springframework.http.MediaType.APPLICATION_PDF_VALUE})
+    @GetMapping(value = "/{id}/view", produces = org.springframework.http.MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<?> viewHtml(@PathVariable Long id) {
         permission("form-invoice-manage");
         var user = currentUser();
         var access = new TemplateAccess(user.getCompanyId(), user.getId(), true);
-        return documents.pdf(documents.sample(id, true, access), false, "invoice-" + id + ".pdf");
+        return documents.sampleHtml(id, true, access);
     }
 
     @GetMapping(value = "/{id}/download-pdf", produces = org.springframework.http.MediaType.APPLICATION_PDF_VALUE)

@@ -236,7 +236,6 @@ export default {
         }
     },
     mounted() { this.fetch() },
-    beforeDestroy() { this.releasePreviewUrl() },
     methods: {
         reload() { this.fetch() },
         async fetch() {
@@ -277,26 +276,17 @@ export default {
         onPageSizeChange(size) { this.size = Number(size) || this.size; this.page = 1; this.fetch() },
         goCreate() { this.$router.push({ name: 'admin-form-invoice-create' }) },
         edit(item) { this.$router.push({ name: 'admin-form-invoice-edit', params: { id: item.id } }) },
-        closePreview() {
-            this.releasePreviewUrl()
-            this.$root.$emit('bv::hide::modal', 'adminModalFormInvoice')
-        },
-        releasePreviewUrl() {
-            if (this.iframe.src && this.iframe.src.startsWith('blob:')) URL.revokeObjectURL(this.iframe.src)
-            this.iframe.src = 'about:blank'
-            this.iframe.srcdoc = ''
-        },
+        closePreview() { this.$root.$emit('bv::hide::modal', 'adminModalFormInvoice') },
         async preview(item) {
             if (!item.id) return
             try {
                 const { data } = await axios.get(`/administrator/form-invoices/${item.id}/view`, {
-                    responseType: 'blob',
-                    headers: { Accept: 'application/pdf' }
+                    responseType: 'text',
+                    headers: { Accept: 'text/html' }
                 })
-                this.releasePreviewUrl()
-                const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/pdf' })
                 this.iframe.form_id = item.id
-                this.iframe.src = URL.createObjectURL(blob)
+                this.iframe.src = 'about:blank'
+                this.iframe.srcdoc = data || ''
                 this.$root.$emit('bv::show::modal', 'adminModalFormInvoice')
             } catch (e) {
                 this.$bvToast && this.$bvToast.toast('Không thể tạo bản xem mẫu', { title: 'Lỗi', variant: 'danger', solid: true })
