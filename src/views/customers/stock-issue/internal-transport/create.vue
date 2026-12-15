@@ -61,10 +61,13 @@
               ><b-form-input :value="form.no || '0'" readonly /></b-form-group
           ></b-col>
           <b-col lg="4" md="6"
-            ><b-form-group label="Ngày lập" label-class="form-label"
+          ><b-form-group label="Ngày lập" label-class="form-label" :state="state('dateExport')"
               ><manual-date-picker
                 v-model="form.dateExport"
-                placeholder="dd/mm/yyyy" /></b-form-group
+                placeholder="dd/mm/yyyy"
+                :state="state('dateExport')" />
+              <b-form-invalid-feedback :state="state('dateExport')">{{ invalidFeedback('dateExport') }}</b-form-invalid-feedback>
+            </b-form-group
           ></b-col>
         </b-row>
       </div>
@@ -111,9 +114,12 @@
                 @change="onStockCustomerChange" /></b-form-group
           ></b-col>
           <b-col lg="4" md="6"
-            ><b-form-group label="Đơn vị nhận" label-class="form-label"
+            ><b-form-group label="Đơn vị nhận" label-class="form-label" :state="state('buyerName')"
               ><b-form-input
-                v-model.trim="form.stockInfo.buyerName" /></b-form-group
+                v-model.trim="form.stockInfo.buyerName"
+                :state="state('buyerName')" />
+              <b-form-invalid-feedback :state="state('buyerName')">{{ invalidFeedback('buyerName') }}</b-form-invalid-feedback>
+            </b-form-group
           ></b-col>
           <b-col lg="4" md="6"
             ><b-form-group label="Người nhận hàng" label-class="form-label"
@@ -165,9 +171,12 @@
         </b-row>
         <b-row
           ><b-col
-            ><b-form-group label="Địa chỉ nhận" label-class="form-label"
+            ><b-form-group label="Địa chỉ nhận" label-class="form-label" :state="state('buyerAddress')"
               ><b-form-input
-                v-model="form.stockInfo.buyerAddress" /></b-form-group></b-col
+                v-model="form.stockInfo.buyerAddress"
+                :state="state('buyerAddress')" />
+              <b-form-invalid-feedback :state="state('buyerAddress')">{{ invalidFeedback('buyerAddress') }}</b-form-invalid-feedback>
+            </b-form-group></b-col
         ></b-row>
         <b-row>
           <b-col lg="4" md="6"
@@ -211,19 +220,31 @@
             ><b-form-group
               label="Lệnh điều động nội bộ"
               label-class="form-label"
+              :state="state('dispatchOrderNo')"
               ><b-form-input
-                v-model="form.stockInfo.dispatchOrderNo" /></b-form-group
+                v-model="form.stockInfo.dispatchOrderNo"
+                :state="state('dispatchOrderNo')" />
+              <b-form-invalid-feedback :state="state('dispatchOrderNo')">{{ invalidFeedback('dispatchOrderNo') }}</b-form-invalid-feedback>
+            </b-form-group
           ></b-col>
           <b-col lg="3" md="6"
-            ><b-form-group label="Người vận chuyển" label-class="form-label"
+            ><b-form-group label="Người vận chuyển" label-class="form-label" :state="state('transportName')"
               ><b-form-input
-                v-model="form.stockInfo.transportName" /></b-form-group
+                v-model="form.stockInfo.transportName"
+                :state="state('transportName')" />
+              <b-form-invalid-feedback :state="state('transportName')">{{ invalidFeedback('transportName') }}</b-form-invalid-feedback>
+            </b-form-group
           ></b-col>
           <b-col lg="3" md="6"
             ><b-form-group
               label="Phương tiện vận chuyển"
               label-class="form-label"
-              ><b-form-input v-model="form.stockInfo.vehicle" /></b-form-group
+              :state="state('vehicle')"
+              ><b-form-input
+                v-model="form.stockInfo.vehicle"
+                :state="state('vehicle')" />
+              <b-form-invalid-feedback :state="state('vehicle')">{{ invalidFeedback('vehicle') }}</b-form-invalid-feedback>
+            </b-form-group
           ></b-col>
           <b-col lg="3" md="6"
             ><b-form-group label="Hợp đồng số" label-class="form-label"
@@ -311,6 +332,9 @@
             ></template>
           </b-table>
         </div>
+        <p v-if="errors.detail" class="text-danger small mt-2 mb-0">
+          {{ errors.detail }}
+        </p>
         <datalist v-if="!loadingProducts" id="stockInternalProducts">
           <option
             v-for="item in productsRaw"
@@ -412,6 +436,7 @@ export default {
     return {
       editId: this.$route.params.id || null,
       saving: false,
+      errors: {},
       prepare: {},
       company: { name: null, taxcode: null, address: null },
       form: {
@@ -656,8 +681,73 @@ export default {
         ' đồng'
       )
     },
+    validateForm() {
+      const stockInfo = this.form.stockInfo || {}
+      const detailRows = Array.isArray(this.form.detail)
+        ? this.form.detail.filter((row) => String(row.name || '').trim())
+        : []
+      this.errors = {
+        dateExport: this.form.dateExport ? null : 'Vui lòng chọn ngày lập phiếu',
+        buyerName:
+          String(stockInfo.buyerName || '').trim() ||
+          String(stockInfo.receiverName || '').trim()
+            ? null
+            : 'Vui lòng nhập đơn vị nhận hoặc người nhận hàng',
+        buyerAddress: String(stockInfo.buyerAddress || '').trim()
+          ? null
+          : 'Vui lòng nhập địa chỉ kho nhận hàng',
+        vehicle: String(stockInfo.vehicle || '').trim()
+          ? null
+          : 'Vui lòng nhập phương tiện vận chuyển',
+        dispatchOrderNo: String(stockInfo.dispatchOrderNo || '').trim()
+          ? null
+          : 'Vui lòng nhập lệnh điều động nội bộ',
+        transportName: String(stockInfo.transportName || '').trim()
+          ? null
+          : 'Vui lòng nhập người vận chuyển',
+        detail: detailRows.length
+          ? null
+          : 'Vui lòng nhập ít nhất 1 dòng hàng hóa/dịch vụ',
+      }
+      Object.keys(this.errors).forEach((key) => {
+        if (!this.errors[key]) delete this.errors[key]
+      })
+      return Object.keys(this.errors).length === 0
+    },
+    state(field) {
+      return this.errors[field] ? false : null
+    },
+    invalidFeedback(field) {
+      return this.errors[field] || ''
+    },
+    applyServerError(message) {
+      const text = String(message || 'Không thể lưu phiếu xuất kho')
+      const normalized = text.toLowerCase()
+      const field = normalized.includes('địa chỉ')
+        ? 'buyerAddress'
+        : normalized.includes('phương tiện')
+          ? 'vehicle'
+          : normalized.includes('lệnh điều động')
+            ? 'dispatchOrderNo'
+            : normalized.includes('người vận chuyển')
+              ? 'transportName'
+        : normalized.includes('hàng hóa') || normalized.includes('dòng')
+          ? 'detail'
+          : normalized.includes('ngày')
+            ? 'dateExport'
+            : normalized.includes('đơn vị nhận') || normalized.includes('người nhận')
+              ? 'buyerName'
+              : null
+      if (!field) return false
+      this.$set(this.errors, field, text)
+      return true
+    },
     async save() {
       this.saving = true
+      if (!this.validateForm()) {
+        this.saving = false
+        return
+      }
       try {
         const payload = {
           ...this.form,
@@ -671,8 +761,9 @@ export default {
           vatRateOther: 0,
           amountInWords: this.numberToWordsVn(this.amountTotal),
         }
-        if (this.editId) await axios.put('/invoices/' + this.editId, payload)
-        else await axios.post('/invoices', payload)
+        const requestConfig = { meta: { suppressGlobalErrorToast: true } }
+        if (this.editId) await axios.put('/invoices/' + this.editId, payload, requestConfig)
+        else await axios.post('/invoices', payload, requestConfig)
         toastSuccess(this.editId ? 'Đã cập nhật phiếu xuất kho' : 'Đã lưu phiếu xuất kho')
         this.redirectToList()
       } catch (e) {
@@ -681,7 +772,9 @@ export default {
           (this.editId
             ? 'Không thể cập nhật phiếu xuất kho'
             : 'Không thể lưu phiếu xuất kho')
-        toastError(message, `stock_issue_internal_save_${this.editId || 'new'}`)
+        if (!this.applyServerError(message)) {
+          toastError(message, `stock_issue_internal_save_${this.editId || 'new'}`)
+        }
       } finally {
         this.saving = false
       }
