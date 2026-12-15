@@ -324,7 +324,7 @@ public final class InvoiceXmlBuilder {
             return xml;
         }
         xml.tchDon = String.valueOf(invoiceType);
-        xml.lhdcLQuan = relatedForm != null && relatedForm.getCategory() != null ? String.valueOf(relatedForm.getCategory()) : "1";
+        xml.lhdcLQuan = "1";
         xml.khmsHdcLQuan = relatedForm != null ? nullToEmpty(relatedForm.getFormCode()) : "";
         xml.khhdcLQuan = relatedForm != null ? nullToEmpty(relatedForm.getSerial()) : "";
         xml.shdcLQuan = relatedInvoice.getNo() != null ? String.valueOf(relatedInvoice.getNo()) : "";
