@@ -388,7 +388,7 @@ export default {
         { key: 'username', label: 'Người phát hành', thStyle: { width: '11%' } },
         { key: 'status', label: 'Trạng thái', thStyle: { width: '10%' } },
         { key: 'invoice_relation', label: 'Loại hóa đơn', thStyle: { width: '8%' } },
-        { key: 'option', label: 'Chức năng', thStyle: { width: '8%' } },
+        { key: 'option', label: 'Chức năng', thStyle: { width: '8%' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
       statusOptions: [
         { value: 0, text: 'Mới khởi tạo' },

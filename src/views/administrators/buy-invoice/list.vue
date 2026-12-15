@@ -336,7 +336,7 @@ export default {
         { key: "company", label: "Công ty" },
         { key: "amount", label: "Số lượng" },
         { key: "status", label: "Trạng thái" },
-        { key: "option", label: "Chức năng", class: "text-center table-action-cell", thStyle: { width: "120px", minWidth: "120px" } }
+        { key: "option", label: "Chức năng", thClass: "text-center table-action-cell", tdClass: "text-center align-middle table-action-cell", thStyle: { width: "120px", minWidth: "120px" } }
       ],
       historyFields: [
         { key: "createdAt", label: "Thời gian", thStyle: { width: "145px" } },

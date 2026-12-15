@@ -325,7 +325,7 @@ export default {
         { key: 'unitPrice', label: 'Đơn giá', thStyle: { width: '140px' } },
         { key: 'totalPrice', label: 'Thành tiền', thStyle: { width: '150px' } },
         { key: 'status', label: 'Trạng thái', thStyle: { width: '130px' }, tdClass: 'text-center' },
-        { key: 'option', label: '', thStyle: { width: '80px' }, tdClass: 'text-center' },
+        { key: 'option', label: '', thStyle: { width: '80px' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
       purchaseFields: [
         { key: 'index', label: '#', thStyle: { width: '60px' }, tdClass: 'text-center' },

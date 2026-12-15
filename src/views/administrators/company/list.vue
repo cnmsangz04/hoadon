@@ -240,7 +240,7 @@ export default {
         { key: 'company', label: 'Tên công ty / Địa chỉ' },
         { key: 'email', label: 'Email' },
         { key: 'status', label: 'Trạng thái', class: 'text-center' },
-        { key: 'option', label: 'Thao tác', thStyle: { width: '80px' }, class: 'text-center' },
+        { key: 'option', label: 'Thao tác', thStyle: { width: '80px' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
       canCreateCompany: true,
       canUpdateCompany: true,

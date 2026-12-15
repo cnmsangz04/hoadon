@@ -330,7 +330,7 @@ export default {
         { key: 'paymentMethod', label: 'Thanh toán', thStyle: { width: '10%' }, tdClass: 'text-center' },
         { key: 'paymentStatus', label: 'Trạng thái', thStyle: { width: '12%' }, tdClass: 'text-center' },
         { key: 'paidAt', label: 'Ngày mua', thStyle: { width: '14%' } },
-        { key: 'actions', label: 'Thao tác', thStyle: { width: '12%' }, tdClass: 'text-center' },
+        { key: 'actions', label: 'Thao tác', thStyle: { width: '12%' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
     }
   },

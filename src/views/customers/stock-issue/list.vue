@@ -162,13 +162,15 @@
           ></template
         >
         <template #cell(actions)="{ item }">
-          <b-dropdown
+          <div class="stock-issue-action-cell">
+            <b-dropdown
             size="sm"
             right
             variant="link"
             toggle-class="text-decoration-none"
             no-caret
             boundary="window"
+              menu-class="stock-issue-action-menu"
           >
             <template #button-content
               ><i class="fas fa-ellipsis-h"></i
@@ -221,7 +223,8 @@
               @click.prevent="deleteItem(item)"
               >Xóa phiếu</b-dropdown-item
             >
-          </b-dropdown>
+            </b-dropdown>
+          </div>
         </template>
       </b-table>
       <pagination-bar
@@ -393,8 +396,20 @@ export default {
         loading: false,
       },
       fields: [
-        { key: 'select', label: '', thStyle: { width: '3%' } },
-        { key: 'index', label: 'STT', thStyle: { width: '4%' } },
+        {
+          key: 'select',
+          label: '',
+          thStyle: { width: '3%' },
+          thClass: 'text-center',
+          tdClass: 'text-center align-middle',
+        },
+        {
+          key: 'index',
+          label: 'STT',
+          thStyle: { width: '4%' },
+          thClass: 'text-center',
+          tdClass: 'text-center align-middle',
+        },
         { key: 'form_serial', label: 'Ký hiệu', thStyle: { width: '9%' } },
         { key: 'no', label: 'Số', thStyle: { width: '6%' } },
         { key: 'date_export', label: 'Ngày lập', thStyle: { width: '8%' } },
@@ -406,9 +421,27 @@ export default {
         },
         { key: 'amount', label: 'Giá trị', thStyle: { width: '9%' } },
         { key: 'username', label: 'Người lập', thStyle: { width: '10%' } },
-        { key: 'status', label: 'Trạng thái', thStyle: { width: '10%' } },
-        { key: 'relation', label: 'Loại phiếu', thStyle: { width: '8%' } },
-        { key: 'actions', label: '', thStyle: { width: '7%' } },
+        {
+          key: 'status',
+          label: 'Trạng thái',
+          thStyle: { width: '10%' },
+          thClass: 'text-center',
+          tdClass: 'text-center align-middle',
+        },
+        {
+          key: 'relation',
+          label: 'Loại phiếu',
+          thStyle: { width: '8%' },
+          thClass: 'text-center',
+          tdClass: 'text-center align-middle',
+        },
+        {
+          key: 'actions',
+          label: 'Thao tác',
+          thStyle: { width: '7%' },
+          thClass: 'text-center',
+          tdClass: 'text-center align-middle',
+        },
       ],
       statusOptions: [
         { value: null, text: 'Tất cả trạng thái' },
@@ -830,6 +863,17 @@ export default {
   flex: 0 0 auto;
   flex-wrap: nowrap !important;
   white-space: nowrap;
+}
+
+.stock-issue-action-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+}
+
+.stock-issue-action-menu .dropdown-item {
+  text-align: center;
 }
 
 @media (max-width: 991.98px) {

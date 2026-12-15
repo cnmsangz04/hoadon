@@ -158,7 +158,7 @@ export default {
         { key: 'level', label: 'Mức', thStyle: { width: '80px' }, tdClass: 'text-center' },
         { key: 'logger', label: 'Logger', thStyle: { width: '230px' } },
         { key: 'message', label: 'Nội dung' },
-        { key: 'option', label: '', thStyle: { width: '90px' }, tdClass: 'text-center' },
+        { key: 'option', label: '', thStyle: { width: '90px' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
     }
   },

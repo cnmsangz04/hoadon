@@ -188,7 +188,7 @@ export default {
         { key: 'attempts', label: 'Số lần gửi', thStyle: { width: '76px' }, tdClass: 'text-center' },
         { key: 'status', label: 'Trạng thái', thStyle: { width: '92px' }, tdClass: 'text-center' },
         { key: 'updatedAt', label: 'Ngày cập nhật', thStyle: { width: '130px' } },
-        { key: 'option', label: '', thStyle: { width: '48px' }, tdClass: 'text-center text-nowrap' },
+        { key: 'option', label: '', thStyle: { width: '48px' }, thClass: 'text-center', tdClass: 'text-center align-middle text-nowrap' },
       ],
     }
   },

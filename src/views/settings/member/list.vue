@@ -379,7 +379,7 @@ export default {
         { key: 'email', label: 'Email', thStyle: { width: '240px' } },
         { key: 'accountLevel', label: 'Vai trò', thStyle: { width: '140px' } },
         { key: 'status', label: 'Trạng thái', thStyle: { width: '110px' } },
-        { key: 'option', label: 'Chức năng', thStyle: { width: '120px' } }
+        { key: 'option', label: 'Chức năng', thStyle: { width: '120px' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
       ],
       form: {
         id: null,

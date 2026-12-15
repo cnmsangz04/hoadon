@@ -304,7 +304,8 @@ export default {
           key: 'actions',
           label: '',
           thStyle: { width: '4%' },
-          class: 'text-center table-action-cell'
+          thClass: 'text-center table-action-cell',
+          tdClass: 'text-center align-middle table-action-cell'
         }
       ]
     }

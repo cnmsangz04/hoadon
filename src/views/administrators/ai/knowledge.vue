@@ -217,7 +217,7 @@ export default {
         { key: 'scope', label: this.$t('aiKnowledge.documents.columns.scope'), thStyle: { width: '135px' } },
         { key: 'externalShareAllowed', label: 'Gemini', thStyle: { width: '70px' }, tdClass: 'text-center' },
         { key: 'status', label: this.$t('aiKnowledge.documents.columns.status'), thStyle: { width: '125px' } },
-        { key: 'option', label: '', thStyle: { width: '48px' }, tdClass: 'text-center' },
+        { key: 'option', label: '', thStyle: { width: '48px' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ]
     },
     versionFields() {

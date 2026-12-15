@@ -257,7 +257,7 @@ export default {
         { key: 'code', label: 'Mã thông điệp', thStyle: { width: '18%' } },
         { key: 'invoice_forms', label: 'Hình thức hóa đơn', thStyle: { width: '37%' } },
         { key: 'status', label: 'Trạng thái', thStyle: { width: '10%' } },
-        { key: 'option', label: 'Chức năng', thStyle: { width: '12%' } }
+        { key: 'option', label: 'Chức năng', thStyle: { width: '12%' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
       ],
       declarationTypeOptions: [
         { value: 1, text: 'Đăng ký mới' },

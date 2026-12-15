@@ -210,7 +210,7 @@ export default {
         { key: 'status', label: 'Trạng thái', thStyle: { width: '10%' } },
         { key: 'username', label: 'Người tạo', thStyle: { width: '13%' } },
         { key: 'updated_at', label: 'Ngày cập nhật', thStyle: { width: '12%' } },
-        { key: 'option', label: 'Chức năng', thStyle: { width: '5%' } }
+        { key: 'option', label: 'Chức năng', thStyle: { width: '5%' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
       ],
       categoryOptions: [
         { value: 1, text: 'Hóa đơn giá trị gia tăng' },

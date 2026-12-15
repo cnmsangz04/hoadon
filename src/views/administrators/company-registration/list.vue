@@ -167,7 +167,7 @@ export default {
         { key: 'status', label: 'Trạng thái', class: 'text-center', thStyle: { width: '120px' } },
         { key: 'createdAt', label: 'Ngày đăng ký', thStyle: { width: '160px' } },
         { key: 'reviewed', label: 'Duyệt bởi', thStyle: { width: '170px' } },
-        { key: 'option', label: 'Chức năng', class: 'text-center table-action-cell', thStyle: { width: '110px', minWidth: '110px' } },
+        { key: 'option', label: 'Chức năng', thClass: 'text-center table-action-cell', tdClass: 'text-center align-middle table-action-cell', thStyle: { width: '110px', minWidth: '110px' } },
       ],
     }
   },

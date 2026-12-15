@@ -164,7 +164,7 @@ export default {
         { key: 'status', label: 'Trạng thái', thStyle: { width: '130px' }, tdClass: 'text-center' },
         { key: 'note', label: 'Ghi chú' },
         { key: 'createdAt', label: 'Ngày thêm', thStyle: { width: '170px' } },
-        { key: 'option', label: '', thStyle: { width: '100px' }, tdClass: 'text-center' }
+        { key: 'option', label: '', thStyle: { width: '100px' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
       ]
     }
   },

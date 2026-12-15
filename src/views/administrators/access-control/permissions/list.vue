@@ -264,7 +264,7 @@ export default {
         { key: "category", label: "Nhóm" },
         { key: "status", label: "Trạng thái", thStyle: { width: "120px" } },
         { key: "description", label: "Mô tả" },
-        { key: "option", label: "Chức năng", thStyle: { width: "80px" } }
+        { key: "option", label: "Chức năng", thStyle: { width: "80px" }, thClass: "text-center", tdClass: "text-center align-middle" }
       ]
     };
   },

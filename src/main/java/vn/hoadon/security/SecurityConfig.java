@@ -62,6 +62,7 @@ public class SecurityConfig {
                                 "/form-invoice/**",
                                 "/invoice/**",
                                 "/invoice-packages/**",
+                                "/stock-issue/**",
                                 "/error-message/**",
                                 "/imports/**",
                                 "/categories/**",

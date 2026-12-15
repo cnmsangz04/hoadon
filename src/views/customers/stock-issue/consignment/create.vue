@@ -458,7 +458,7 @@ export default {
         { key: 'price', label: 'Đơn giá' },
         { key: 'total', label: 'Thành tiền' },
         { key: 'amount', label: 'Tổng' },
-        { key: 'actions', label: '' },
+        { key: 'actions', label: '', thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
       paymentTypeOptions: [
         { value: 1, text: 'Tiền mặt' },

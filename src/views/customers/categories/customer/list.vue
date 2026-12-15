@@ -233,7 +233,7 @@ export default {
                 { key: "managedBy", label: "Đơn vị quản lý" },
                 { key: "phone", label: "Điện thoại" },
                 { key: "status", label: "Trạng thái", tdClass: "text-center" },
-                { key: "option", label: "Thao tác", tdClass: "text-center" },
+                { key: "option", label: "Thao tác", thClass: "text-center", tdClass: "text-center align-middle" },
             ],
             form: this.initForm(),
             errors: {},

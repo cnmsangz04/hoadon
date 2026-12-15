@@ -111,7 +111,7 @@ export default {
         { key: 'code', label: this.$t('aiKnowledge.categories.columns.code'), thStyle: { width: '180px' } },
         { key: 'name', label: this.$t('aiKnowledge.categories.columns.name') },
         { key: 'active', label: this.$t('aiKnowledge.categories.columns.status'), thStyle: { width: '120px' }, tdClass: 'text-center' },
-        { key: 'option', label: '', thStyle: { width: '52px' }, tdClass: 'text-center' },
+        { key: 'option', label: '', thStyle: { width: '52px' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ]
     },
     filteredCategories() {

@@ -168,7 +168,7 @@ export default {
         { key: 'summary', label: 'Kết quả', class: 'text-center', thStyle: { width: '14%' } },
         { key: 'importedInvoiceIds', label: 'Mã tra cứu', thStyle: { width: '20%' } },
         { key: 'createdAt', label: 'Ngày import', thStyle: { width: '12%' } },
-        { key: 'actions', label: '', class: 'text-center', thStyle: { width: '5%' } }
+        { key: 'actions', label: '', thClass: 'text-center', tdClass: 'text-center align-middle', thStyle: { width: '5%' } }
       ]
     }
   },

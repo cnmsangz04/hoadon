@@ -99,7 +99,7 @@ export default {
         { key: 'active', label: 'Trạng thái', thStyle: { width: '150px' }, tdClass: 'text-center' },
         { key: 'lastSeenAt', label: 'Hoạt động gần nhất', thStyle: { width: '170px' } },
         { key: 'expiresAt', label: 'Hết hạn', thStyle: { width: '145px' } },
-        { key: 'option', label: '', thStyle: { width: '110px' }, tdClass: 'text-center text-nowrap' },
+        { key: 'option', label: '', thStyle: { width: '110px' }, thClass: 'text-center', tdClass: 'text-center align-middle text-nowrap' },
       ],
     }
   },

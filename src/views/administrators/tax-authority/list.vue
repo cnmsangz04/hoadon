@@ -209,7 +209,7 @@ export default {
                 { key: "managerName", label: "Quản lý bởi" },
                 { key: "createdAt", label: "Ngày tạo", class: "text-right" },
                 { key: "status", label: "Trạng thái", class: "text-center", thStyle: { width: "100px" } },
-                { key: "option", label: "Chức năng", class: "text-center", thStyle: { width: "80px" } }
+                { key: "option", label: "Chức năng", thClass: "text-center", tdClass: "text-center align-middle", thStyle: { width: "80px" } }
             ],
 
             // Trạng thái form

@@ -169,7 +169,7 @@ export default {
         { key: 'summary', label: 'Kết quả', class: 'text-center', thStyle: { width: '16%' } },
         { key: 'importedItemIds', label: 'Mã đã import', thStyle: { width: '18%' } },
         { key: 'createdAt', label: 'Ngày import', thStyle: { width: '12%' } },
-        { key: 'actions', label: '', class: 'text-center', thStyle: { width: '5%' } }
+        { key: 'actions', label: '', thClass: 'text-center', tdClass: 'text-center align-middle', thStyle: { width: '5%' } }
       ]
     }
   },

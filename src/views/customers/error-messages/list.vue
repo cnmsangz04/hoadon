@@ -148,7 +148,7 @@ export default {
         { key: 'taxResponseNumber', label: 'Số TB CQT', thStyle: { width: '13%' } },
         { key: 'invoiceSummary', label: 'Đối tượng sai sót', thStyle: { width: '26%' } },
         { key: 'status', label: 'Trạng thái', thStyle: { width: '9%' } },
-        { key: 'option', label: 'Chức năng', thStyle: { width: '9%' } }
+        { key: 'option', label: 'Chức năng', thStyle: { width: '9%' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
       ],
       notificationTypeOptions: [
         { value: 1, text: 'Thông báo của NNT' },

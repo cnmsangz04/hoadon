@@ -211,7 +211,7 @@ export default {
                 { key: 'type', label: 'Loại thuế suất', thStyle: { width: '160px' } },
                 { key: 'photo', label: 'Ảnh', thStyle: { width: '100px' } },
                 { key: 'status', label: 'Trạng thái', thStyle: { width: '120px' } },
-                { key: 'option', label: 'Chức năng', thStyle: { width: '100px' } }
+                { key: 'option', label: 'Chức năng', thStyle: { width: '100px' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
             ],
             categoryOptions: [
                 { value: 1, text: 'Hóa đơn giá trị gia tăng' },

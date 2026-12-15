@@ -178,7 +178,7 @@ export default {
         { key: 'abbreviation', label: 'Mã NH', sortable: true },
         { key: 'name', label: 'Tên Ngân Hàng', sortable: true },
         { key: 'status', label: 'Trạng thái', thStyle: { width: '120px' }, class: 'text-center' },
-        { key: 'option', label: 'Thao tác', thStyle: { width: '100px' }, class: 'text-right' }
+        { key: 'option', label: 'Thao tác', thStyle: { width: '100px' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
       ],
       form: {
         id: null,

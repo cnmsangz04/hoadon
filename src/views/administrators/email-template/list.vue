@@ -171,7 +171,7 @@ export default {
         { key: 'title', label: 'Tiêu đề' },
         { key: 'status', label: 'Trạng thái', class: 'text-center' },
         { key: 'updatedAt', label: 'Cập nhật', class: 'text-center' },
-        { key: 'actions', label: 'Thao tác', thStyle: { width: '80px' }, class: 'text-center' }
+        { key: 'actions', label: 'Thao tác', thStyle: { width: '80px' }, thClass: 'text-center', tdClass: 'text-center align-middle' }
       ],
 
       items: [],

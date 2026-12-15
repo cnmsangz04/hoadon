@@ -388,7 +388,7 @@ export default {
         { key: 'username', label: this.$t('vatInvoiceList.columns.issuer'), thStyle: { width: '11%' } },
         { key: 'status', label: this.$t('vatInvoiceList.columns.status'), thStyle: { width: '10%' } },
         { key: 'invoice_relation', label: this.$t('vatInvoiceList.columns.relation'), thStyle: { width: '8%' } },
-        { key: 'option', label: this.$t('vatInvoiceList.columns.actions'), thStyle: { width: '8%' } },
+        { key: 'option', label: this.$t('vatInvoiceList.columns.actions'), thStyle: { width: '8%' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
       statusOptions: [
         { value: 0, text: this.$t('vatInvoiceList.statuses.draft') },
