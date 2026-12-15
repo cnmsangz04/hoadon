@@ -671,9 +671,91 @@ export default {
             : 'Đã gửi phiếu xuất kho lên Cơ quan thuế',
         })
         await this.fetchList()
+        this.pollHistoryAndNotify(item.id)
       } catch (error) {
         this.showError(error, 'Không thể gửi phiếu xuất kho lên Cơ quan thuế')
       }
+    },
+    async pollHistoryAndNotify(invoiceId) {
+      if (!invoiceId && invoiceId !== 0) return
+      const key = String(invoiceId)
+      clearTimeout(this.pollTimers[key])
+      this.pollAttempts[key] = 0
+      const maxAttempts = 30
+      const intervalMs = 1500
+
+      const check = async () => {
+        try {
+          const { data: history = [] } = await axios.get(
+            `/invoices/${invoiceId}/history`,
+            { meta: { suppressGlobalErrorToast: true } }
+          )
+          const outcome = (Array.isArray(history) ? history : []).find(
+            (row) => [202, 204].includes(Number(row?.type))
+          )
+
+          if (outcome) {
+            const type = Number(outcome.type)
+            const title = outcome.title || 'Kết quả từ CQT'
+            const description = outcome.description || ''
+
+            if (type === 202) {
+              toastSuccess(description ? `${title}: ${description}` : title)
+              this._updateLocalStatus(
+                invoiceId,
+                3,
+                description ? { codeCqt: description } : {}
+              )
+            } else {
+              const xml = String(outcome.xmlData || '')
+              const match = xml.match(/<LTBao>\s*(\d+)\s*<\/LTBao>/i)
+              if (match?.[1] === '2') {
+                toastSuccess(title)
+                this._updateLocalStatus(invoiceId, 3)
+              } else {
+                toastWarning(title)
+                this._updateLocalStatus(invoiceId, 7)
+              }
+            }
+
+            await this.fetchList()
+            this.clearHistoryPoll(key)
+            return
+          }
+        } catch (error) {
+          const status = Number(error?.response?.status || 0)
+          if (status === 401 || status === 403) {
+            this.showError(error, 'Không thể kiểm tra kết quả từ Cơ quan thuế')
+            this.clearHistoryPoll(key)
+            return
+          }
+        }
+
+        const attempts = (this.pollAttempts[key] || 0) + 1
+        this.pollAttempts[key] = attempts
+        if (attempts >= maxAttempts) {
+          this.clearHistoryPoll(key)
+          return
+        }
+        this.pollTimers[key] = setTimeout(check, intervalMs)
+      }
+
+      this.pollTimers[key] = setTimeout(check, 800)
+    },
+    _updateLocalStatus(invoiceId, status, extras = {}) {
+      const id = Number(invoiceId)
+      const index = this.items.findIndex((item) => Number(item.id) === id)
+      if (index < 0) return
+      this.$set(this.items, index, {
+        ...this.items[index],
+        status: Number(status),
+        ...extras,
+      })
+    },
+    clearHistoryPoll(key) {
+      clearTimeout(this.pollTimers[key])
+      delete this.pollTimers[key]
+      delete this.pollAttempts[key]
     },
     async sendMail(item) {
       try {
