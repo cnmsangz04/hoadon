@@ -83,13 +83,23 @@ public class TaxCodeLookupServiceImpl implements TaxCodeLookupService {
             }
 
             JsonNode root = objectMapper.readTree(response.body());
+            if (root.path("isSample").asBoolean(false)) {
+                if (taxCode.matches("\\d{12}")) {
+                    throw new LookupException(503, "Dịch vụ tra cứu hộ kinh doanh đang trả dữ liệu mẫu, không thể xác minh mã số thuế");
+                }
+                return lookupLegacy(taxCode);
+            }
             JsonNode taxpayer = firstObject(root.path(resource), root.path("business"), root.path("household"), root.path("data"));
+            String returnedTaxCode = normalizeTaxCode(text(taxpayer, "taxCode"));
+            if (!taxCode.equals(returnedTaxCode)) {
+                throw new LookupException(502, "Dịch vụ tra cứu trả về mã số thuế không khớp " + taxCode);
+            }
             String name = text(taxpayer, "name");
             if (name.isBlank()) {
                 throw new LookupException(404, "Không tìm thấy thông tin cho mã số thuế " + taxCode);
             }
             return new Taxpayer(
-                    firstNotBlank(text(taxpayer, "taxCode"), taxCode),
+                    returnedTaxCode,
                     name,
                     text(taxpayer, "address"),
                     text(taxpayer, "status"),
@@ -124,8 +134,12 @@ public class TaxCodeLookupServiceImpl implements TaxCodeLookupService {
                 throw new LookupException("51".equals(root.path("code").asText()) ? 400 : 404, message);
             }
             JsonNode data = root.path("data");
+            String returnedTaxCode = normalizeTaxCode(text(data, "id"));
+            if (!taxCode.equals(returnedTaxCode) || text(data, "name").isBlank()) {
+                throw new LookupException(502, "Dịch vụ tra cứu trả về thông tin không khớp mã số thuế " + taxCode);
+            }
             return new Taxpayer(
-                    firstNotBlank(text(data, "id"), taxCode),
+                    returnedTaxCode,
                     text(data, "name"),
                     text(data, "address"),
                     text(data, "status"),
