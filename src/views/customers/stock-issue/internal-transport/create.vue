@@ -389,6 +389,7 @@ import axios from '@/plugins/axios'
 import InvoiceAiTools from '@/views/components/invoice_ai_tools.vue'
 import stockIssuePicker from '../stock-issue-picker'
 import { applyStockIssueAi, stockIssueAiSnapshot } from '../stock-issue-ai'
+import { toastError, toastSuccess } from '@/utils/toast'
 
 const emptyDetail = (num) => ({
   num,
@@ -471,6 +472,10 @@ export default {
       if (this.editId) await this.loadInvoice()
       else if (this.$route.query.referenceId) await this.loadReference()
     } catch (e) {
+      toastError(
+        e?.response?.data?.message || 'Không thể tải dữ liệu phiếu xuất kho',
+        'stock_issue_internal_load'
+      )
       this.redirectToList()
     }
   },
@@ -668,9 +673,15 @@ export default {
         }
         if (this.editId) await axios.put('/invoices/' + this.editId, payload)
         else await axios.post('/invoices', payload)
+        toastSuccess(this.editId ? 'Đã cập nhật phiếu xuất kho' : 'Đã lưu phiếu xuất kho')
         this.redirectToList()
       } catch (e) {
-        this.redirectToList()
+        const message =
+          e?.response?.data?.message ||
+          (this.editId
+            ? 'Không thể cập nhật phiếu xuất kho'
+            : 'Không thể lưu phiếu xuất kho')
+        toastError(message, `stock_issue_internal_save_${this.editId || 'new'}`)
       } finally {
         this.saving = false
       }
