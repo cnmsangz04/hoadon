@@ -4,15 +4,12 @@ import vn.hoadon.invoice.template.service.InvoiceTemplateBindingService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
-import vn.hoadon.config.AppEnvironment;
 import vn.hoadon.entity.CompanyEntity;
 import vn.hoadon.entity.ErrorMessageEntity;
 import vn.hoadon.entity.HistoryEntity;
@@ -26,8 +23,6 @@ import vn.hoadon.repositories.HistoryRepository;
 import vn.hoadon.repositories.InvoiceRepository;
 import vn.hoadon.repositories.RegisterInvoiceRepository;
 import vn.hoadon.repositories.SignatureAuthoritiesTaxRepository;
-import vn.hoadon.util.InvoiceXmlTaxValidator;
-import vn.hoadon.util.RegisterInvoiceXmlTaxValidator;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -45,9 +40,6 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Xử lý thông điệp CQT do PATVAN chuyển tiếp về hệ thống hóa đơn. */
 @Service
@@ -57,10 +49,6 @@ public class PatvanCallbackService {
     private static final String TYPE_PATH = "string((//*[local-name()='TTChung']/*[local-name()='MLTDiep'])[1])";
     private static final String REFERENCE_PATH = "string((//*[local-name()='TTChung']/*[local-name()='MTDTChieu'])[1])";
     private static final String NOTICE_PATH = "(//*[local-name()='DLTBao'])[1]";
-    private static final Pattern XML_DECLARATION = Pattern.compile("(?is)^\\s*<\\?xml[^?]*\\?>");
-    private static final Pattern HDON_CLOSE = Pattern.compile("(?is)</(?:[A-Za-z_][\\w.-]*:)?HDon>\\s*$");
-    private static final long LOCAL_CALLBACK_DELAY_MS = 1500L;
-
     private final InvoiceRepository invoiceRepository;
     private final RegisterInvoiceRepository registerInvoiceRepository;
     private final ErrorMessageRepository errorMessageRepository;
@@ -68,8 +56,6 @@ public class PatvanCallbackService {
     private final FormInvoiceRepository formInvoiceRepository;
     private final HistoryRepository historyRepository;
     private final SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository;
-    private final AppEnvironment appEnvironment;
-    private final String providerTaxCode;
 
     public PatvanCallbackService(InvoiceRepository invoiceRepository,
                                  RegisterInvoiceRepository registerInvoiceRepository,
@@ -77,9 +63,7 @@ public class PatvanCallbackService {
                                  CompanyRepository companyRepository,
                                  FormInvoiceRepository formInvoiceRepository,
                                  HistoryRepository historyRepository,
-                                 SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository,
-                                 AppEnvironment appEnvironment,
-                                 @Value("${patvan.callback.provider-tax-code:0302431595}") String providerTaxCode) {
+                                 SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository) {
         this.invoiceRepository = invoiceRepository;
         this.registerInvoiceRepository = registerInvoiceRepository;
         this.errorMessageRepository = errorMessageRepository;
@@ -87,82 +71,6 @@ public class PatvanCallbackService {
         this.formInvoiceRepository = formInvoiceRepository;
         this.historyRepository = historyRepository;
         this.signatureAuthoritiesTaxRepository = signatureAuthoritiesTaxRepository;
-        this.appEnvironment = appEnvironment;
-        this.providerTaxCode = providerTaxCode;
-        log.info("PATVAN callback mode: {} (app.backend-url={})",
-                appEnvironment.isLocal() ? "LOCAL_SIMULATION" : "REAL_CALLBACK",
-                appEnvironment.getBackendUrl());
-    }
-
-    public boolean isLocalSimulation() {
-        return appEnvironment.isLocal();
-    }
-
-    @Async
-    @Transactional
-    public void simulateInvoiceResult(String messageReference, String taxpayerTaxCode,
-                                      boolean haveCode, String signedInvoiceXml) {
-        if (!appEnvironment.isLocal()) return;
-        try {
-            Thread.sleep(LOCAL_CALLBACK_DELAY_MS);
-            InvoiceXmlTaxValidator.Result validation = InvoiceXmlTaxValidator.validate(signedInvoiceXml);
-            String callbackXml = validation.isValid()
-                    ? acceptedCallback(messageReference, haveCode, signedInvoiceXml)
-                    : rejectedCallback(messageReference, haveCode, validation.getMessage());
-            Result result = process(providerTaxCode, taxpayerTaxCode, callbackXml);
-            log.info("Local PATVAN callback simulated: reference={}, type={}, companyId={}",
-                    result.messageReference(), result.messageType(), result.companyId());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            log.warn("Local PATVAN callback simulation interrupted: reference={}", messageReference);
-        } catch (Exception e) {
-            log.error("Local PATVAN callback simulation failed: reference={}, error={}",
-                    messageReference, e.getMessage(), e);
-        }
-    }
-
-    @Async
-    @Transactional
-    public void simulateRegisterResult(String messageReference, String taxpayerTaxCode, String signedXml) {
-        if (!appEnvironment.isLocal()) return;
-        try {
-            Thread.sleep(1500L);
-            RegisterInvoiceXmlTaxValidator.Result receive =
-                    RegisterInvoiceXmlTaxValidator.validateForReceive(signedXml);
-            process(providerTaxCode, taxpayerTaxCode,
-                    registerCallbackXml(102, messageReference, receive.isValid(), receive.getMessage()));
-            if (!receive.isValid()) return;
-
-            Thread.sleep(2500L);
-            RegisterInvoiceXmlTaxValidator.Result accepted = RegisterInvoiceXmlTaxValidator.validate(signedXml);
-            process(providerTaxCode, taxpayerTaxCode,
-                    registerCallbackXml(103, messageReference, accepted.isValid(), accepted.getMessage()));
-            log.info("Local PATVAN register callback simulated: reference={}, accepted={}",
-                    messageReference, accepted.isValid());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            log.warn("Local PATVAN register callback simulation interrupted: reference={}", messageReference);
-        } catch (Exception e) {
-            log.error("Local PATVAN register callback simulation failed: reference={}, error={}",
-                    messageReference, e.getMessage(), e);
-        }
-    }
-
-    @Async
-    @Transactional
-    public void simulateErrorMessageResult(String messageReference, String taxpayerTaxCode) {
-        if (!appEnvironment.isLocal()) return;
-        try {
-            Thread.sleep(1500L);
-            process(providerTaxCode, taxpayerTaxCode, errorMessageCallbackXml(messageReference));
-            log.info("Local PATVAN error-message callback simulated: reference={}", messageReference);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            log.warn("Local PATVAN error-message callback simulation interrupted: reference={}", messageReference);
-        } catch (Exception e) {
-            log.error("Local PATVAN error-message callback simulation failed: reference={}, error={}",
-                    messageReference, e.getMessage(), e);
-        }
     }
 
     @Transactional
@@ -188,7 +96,7 @@ public class PatvanCallbackService {
             case 204, 213 -> processNotice(document, xml, reference, companyId, messageType);
             case 301 -> processErrorMessage301(document, xml, reference, companyId, messageType);
             case -1 -> processGeneralError(document, xml, reference, companyId, messageType);
-            default -> log.info("PATVAN callback type {} is acknowledged without local mutation, reference={}",
+            default -> log.info("PATVAN callback type {} is acknowledged without application-state mutation, reference={}",
                     messageType, reference);
         }
 
@@ -470,28 +378,6 @@ public class PatvanCallbackService {
                 .orElseThrow(() -> new CallbackException("Không tìm thấy tờ khai theo MTDTChieu " + reference));
     }
 
-    private static String registerCallbackXml(int messageType, String reference, boolean accepted, String reason) {
-        String resultTag = messageType == 102 ? "THop" : "TTXNCQT";
-        String result = accepted ? "1" : "0";
-        String noticeNumber = "LOCAL-" + messageType + "-" + UUID.randomUUID().toString().replace("-", "");
-        String detail = accepted ? "" : "<KHLKhac>" + escapeXml(reason) + "</KHLKhac>";
-        String acceptNumber = messageType == 103
-                ? "<STBao><So>" + escapeXml(noticeNumber) + "</So></STBao>"
-                : "";
-        return "<TDiep><TTChung><MLTDiep>" + messageType + "</MLTDiep><MTDTChieu>"
-                + escapeXml(reference) + "</MTDTChieu></TTChung><DLieu><TBao><DLTBao><"
-                + resultTag + ">" + result + "</" + resultTag + ">"
-                + (messageType == 102 ? "<MSo>" + escapeXml(noticeNumber) + "</MSo>" : acceptNumber)
-                + detail + "</DLTBao></TBao></DLieu></TDiep>";
-    }
-
-    private static String errorMessageCallbackXml(String reference) {
-        String noticeNumber = "LOCAL-301-" + UUID.randomUUID().toString().replace("-", "");
-        return "<TDiep><TTChung><MLTDiep>301</MLTDiep><MTDTChieu>"
-                + escapeXml(reference) + "</MTDTChieu></TTChung><DLieu><TBao><STBao><So>"
-                + escapeXml(noticeNumber) + "</So></STBao></TBao></DLieu></TDiep>";
-    }
-
     private void saveAuthorityTaxXml(InvoiceEntity invoice, String returnedInvoiceXml) {
         SignatureAuthoritiesTaxEntity signature = signatureAuthoritiesTaxRepository
                 .findTopByInvoiceIdAndCompanyIdOrderByIdDesc(invoice.getId().intValue(), invoice.getCompanyId())
@@ -525,53 +411,6 @@ public class PatvanCallbackService {
         historyRepository.flush();
         log.info("PATVAN_CALLBACK_HISTORY_SAVED type={} referenceTable={} companyId={} tableId={} historyId={}",
                 type, tableName, companyId, tableId, saved.getId());
-    }
-
-    private static String acceptedCallback(String reference, boolean haveCode, String invoiceXml) {
-        if (haveCode) {
-            String cqtCode = "C0" + UUID.randomUUID().toString().replace("-", "");
-            String hdon = XML_DECLARATION.matcher(invoiceXml == null ? "" : invoiceXml).replaceFirst("").trim();
-            Matcher close = HDON_CLOSE.matcher(hdon);
-            if (!close.find()) {
-                return rejectedCallback(reference, true, "Không tìm thấy thẻ đóng HDon trong XML đã ký");
-            }
-            hdon = hdon.substring(0, close.start()) + "<MCCQT>" + cqtCode + "</MCCQT>" + close.group();
-            return "<TDiep><TTChung><MLTDiep>202</MLTDiep><MTDTChieu>"
-                    + escapeXml(reference) + "</MTDTChieu></TTChung><DLieu>"
-                    + hdon + "</DLieu></TDiep>";
-        }
-        return "<TDiep><TTChung><MLTDiep>204</MLTDiep><MTDTChieu>"
-                + escapeXml(reference)
-                + "</MTDTChieu></TTChung><DLieu><TBao><DLTBao>"
-                + "<LTBao>2</LTBao><Ten>Thông báo hóa đơn điện tử không có mã</Ten>"
-                + "<CCu>Hóa đơn hợp lệ, cơ quan thuế đã tiếp nhận</CCu>"
-                + "</DLTBao></TBao></DLieu></TDiep>";
-    }
-
-    private static String rejectedCallback(String reference, boolean haveCode, String reason) {
-        if (haveCode) {
-            return "<TDiep><TTChung><MLTDiep>204</MLTDiep><MTDTChieu>"
-                    + escapeXml(reference)
-                    + "</MTDTChieu></TTChung><DLieu><TBao><DLTBao>"
-                    + "<Ten>Thông báo hóa đơn không đủ điều kiện cấp mã</Ten>"
-                    + "<LCMa><DSLDo>" + escapeXml(reason) + "</DSLDo></LCMa>"
-                    + "</DLTBao></TBao></DLieu></TDiep>";
-        }
-        return "<TDiep><TTChung><MLTDiep>204</MLTDiep><MTDTChieu>"
-                + escapeXml(reference)
-                + "</MTDTChieu></TTChung><DLieu><TBao><DLTBao>"
-                + "<LTBao>3</LTBao><Ten>Thông báo hóa đơn điện tử không hợp lệ</Ten>"
-                + "<LHDKMa>" + escapeXml(reason) + "</LHDKMa>"
-                + "</DLTBao></TBao></DLieu></TDiep>";
-    }
-
-    private static String escapeXml(String value) {
-        if (value == null) return "";
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&apos;");
     }
 
     private static Document parse(String xml) {

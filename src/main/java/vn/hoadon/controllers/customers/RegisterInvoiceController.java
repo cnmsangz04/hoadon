@@ -24,7 +24,6 @@ import vn.hoadon.dto.history.HistoryDto;
 import vn.hoadon.services.patvan.PatvanMessageType;
 import vn.hoadon.services.patvan.PatvanPostResult;
 import vn.hoadon.services.patvan.PatvanTransmissionService;
-import vn.hoadon.services.patvan.PatvanCallbackService;
 import vn.hoadon.invoice.template.service.RegisterInvoiceDocumentService;
 
 import java.net.URI;
@@ -50,7 +49,6 @@ public class RegisterInvoiceController extends BaseController {
     private final RegisterInvoiceService service;
     private final CompanyRepository companyRepository;
     private final PatvanTransmissionService patvanTransmissionService;
-    private final PatvanCallbackService patvanCallbackService;
     private final RegisterInvoiceDocumentService documentService;
     @Autowired private HashInvoiceRepository hashInvoiceRepository;
     // Replace repository with service per 3-layer architecture
@@ -64,12 +62,10 @@ public class RegisterInvoiceController extends BaseController {
     public RegisterInvoiceController(RegisterInvoiceService service,
                                      CompanyRepository companyRepository,
                                      PatvanTransmissionService patvanTransmissionService,
-                                     PatvanCallbackService patvanCallbackService,
                                      RegisterInvoiceDocumentService documentService) {
         this.service = service;
         this.companyRepository = companyRepository;
         this.patvanTransmissionService = patvanTransmissionService;
-        this.patvanCallbackService = patvanCallbackService;
         this.documentService = documentService;
     }
 
@@ -257,16 +253,11 @@ public class RegisterInvoiceController extends BaseController {
         CompanyEntity company = companyRepository.findById(entity.getCompanyId()).orElse(null);
         String taxCode = company != null ? company.getTaxcode() : null;
         PatvanPostResult patvanResult;
-        if (patvanCallbackService.isLocalSimulation()) {
-            String localMessageCode = "LOCAL-DKSD-" + UUID.randomUUID().toString().replace("-", "");
-            patvanResult = new PatvanPostResult(200, "Giả lập truyền nhận local", localMessageCode, "");
-        } else {
-            try {
-                patvanResult = patvanTransmissionService.postXml(PatvanMessageType.DKSD, entity.getSignedXml(), taxCode);
-            } catch (PatvanTransmissionService.PatvanException e) {
-                log.error("Send register invoice {} to PATVAN UAT failed: {}", id, e.getMessage(), e);
-                return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
-            }
+        try {
+            patvanResult = patvanTransmissionService.postXml(PatvanMessageType.DKSD, entity.getSignedXml(), taxCode);
+        } catch (PatvanTransmissionService.PatvanException e) {
+            log.error("Send register invoice {} to PATVAN UAT failed: {}", id, e.getMessage(), e);
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
         // 1) Insert history row
         insertHistoryRow(entity.getCompanyId(), user.getId(), "register_invoices", entity.getId(),
@@ -280,9 +271,6 @@ public class RegisterInvoiceController extends BaseController {
         patch.setResponseReceiveFile(null);
         patch.setResponseAcceptFile(null);
         service.update(id, patch);
-        if (patvanCallbackService.isLocalSimulation()) {
-            patvanCallbackService.simulateRegisterResult(patvanResult.maThongdiep(), taxCode, entity.getSignedXml());
-        }
         return ResponseEntity.accepted().body(Map.of(
                 "id", id,
                 "status", 2,

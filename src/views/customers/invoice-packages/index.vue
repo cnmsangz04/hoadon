@@ -343,7 +343,7 @@ export default {
       if (this.isMomoMethod(this.paymentMethod)) return `Thanh toán ${this.paymentMethodText(this.paymentMethod)}`
       if (this.paymentMethod === 'VNPAY') return 'Thanh toán VNPAY'
       if (this.paymentMethod === 'ZALOPAY') return 'Thanh toán ZaloPay'
-      return 'Thanh toán giả lập'
+      return 'Thanh toán'
     },
     paymentHelpText() {
       if (this.paymentMethod === 'VNPAY') return 'Cổng VNPAY.'

@@ -11,7 +11,6 @@ import vn.hoadon.services.ErrorMessageService;
 import vn.hoadon.services.patvan.PatvanMessageType;
 import vn.hoadon.services.patvan.PatvanPostResult;
 import vn.hoadon.services.patvan.PatvanTransmissionService;
-import vn.hoadon.services.patvan.PatvanCallbackService;
 import vn.hoadon.util.ErrorMessageXmlBuilder;
 import vn.hoadon.invoice.template.service.InvoiceFormTemplateService;
 import vn.hoadon.invoice.template.service.TemplateDocumentType;
@@ -29,7 +28,6 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
     private final ProvinceRepository provinceRepository;
     private final HistoryRepository historyRepository;
     private final PatvanTransmissionService patvanTransmissionService;
-    private final PatvanCallbackService patvanCallbackService;
     private final InvoiceFormTemplateService formTemplates;
 
     public ErrorMessageServiceImpl(ErrorMessageRepository repository,
@@ -39,7 +37,6 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
                                    ProvinceRepository provinceRepository,
                                    HistoryRepository historyRepository,
                                    PatvanTransmissionService patvanTransmissionService,
-                                   PatvanCallbackService patvanCallbackService,
                                    InvoiceFormTemplateService formTemplates) {
         this.repository = repository;
         this.invoiceRepository = invoiceRepository;
@@ -48,7 +45,6 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
         this.provinceRepository = provinceRepository;
         this.historyRepository = historyRepository;
         this.patvanTransmissionService = patvanTransmissionService;
-        this.patvanCallbackService = patvanCallbackService;
         this.formTemplates = formTemplates;
     }
 
@@ -128,21 +124,12 @@ public class ErrorMessageServiceImpl implements ErrorMessageService {
             CompanyEntity company = companyRepository.findById(companyId).orElse(null);
             String taxCode = company != null ? company.getTaxcode() : null;
             PatvanMessageType type = isCertificateErrorMessage(existing) ? PatvanMessageType.TBSS_CT : PatvanMessageType.TBSS;
-            PatvanPostResult patvanResult;
-            if (patvanCallbackService.isLocalSimulation()) {
-                String localMessageCode = "LOCAL-TBSS-" + UUID.randomUUID().toString().replace("-", "");
-                patvanResult = new PatvanPostResult(200, "Giả lập truyền nhận local", localMessageCode, "");
-            } else {
-                patvanResult = patvanTransmissionService.postXml(type, existing.getSignedXml(), taxCode);
-            }
+            PatvanPostResult patvanResult = patvanTransmissionService.postXml(type, existing.getSignedXml(), taxCode);
             existing.setMessageCode(patvanResult.maThongdiep());
             existing.setStatus(2);
             ErrorMessageEntity saved = repository.save(existing);
             String subject = Objects.equals(existing.getCategory(), 6) ? "phiếu xuất kho" : "hóa đơn";
             saveHistory(companyId, userId, id, 300, "Gửi thông báo " + subject + " sai sót lên cơ quan thuế", "Mã thông điệp 300", existing.getSignedXml(), 0);
-            if (patvanCallbackService.isLocalSimulation()) {
-                patvanCallbackService.simulateErrorMessageResult(patvanResult.maThongdiep(), taxCode);
-            }
             return saved;
         });
     }

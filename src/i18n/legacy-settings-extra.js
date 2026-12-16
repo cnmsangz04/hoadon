@@ -33,7 +33,6 @@ export default {
   'Tài khoản công ty đang chờ kích hoạt. Sau khi thanh toán thành công, hệ thống sẽ tự tạo hạn mức hóa đơn và kích hoạt tài khoản.': 'The company account is pending activation. After successful payment, the system will create the invoice limit and activate the account automatically.',
   'Đang tải danh sách gói hóa đơn': 'Loading invoice packages',
   'Chưa có gói hóa đơn đang kích hoạt.': 'No active invoice packages.',
-  'Thanh toán giả lập': 'Simulated payment',
   'Phương thức thanh toán': 'Payment method',
   'Gói đã chọn': 'Selected package',
   'Đang chờ xác nhận thanh toán': 'Waiting for payment confirmation',

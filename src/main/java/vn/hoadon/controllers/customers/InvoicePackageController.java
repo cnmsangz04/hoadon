@@ -58,7 +58,7 @@ public class InvoicePackageController extends BaseController {
                         ? "Đã tạo giao dịch VNPAY, vui lòng thanh toán trên VNPAY"
                         : zaloPayPending
                         ? "Đã tạo giao dịch ZaloPay, vui lòng thanh toán trên ZaloPay"
-                        : "Thanh toán giả lập thành công",
+                        : "Đã xử lý thanh toán",
                 "purchase", result
         ));
     }

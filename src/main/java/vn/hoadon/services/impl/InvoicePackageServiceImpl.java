@@ -173,20 +173,7 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
         if ("ZALOPAY".equals(context.method())) {
             return createZaloPayPurchase(purchase, context.company());
         }
-
-        purchase.setPaymentStatus("SUCCESS");
-        purchase.setPaymentCode(fakePaymentCode(context.method()));
-        purchase.setPaidAt(LocalDateTime.now());
-        purchase.setNote("Thanh toán giả lập thành công");
-        purchase = purchaseRepository.save(purchase);
-        return completeSuccessfulPurchase(
-                purchase,
-                context.company(),
-                context.user(),
-                "CUSTOMER",
-                "Khách hàng mua gói hóa đơn",
-                "Thanh toán giả lập thành công"
-        );
+        throw new IllegalArgumentException("Phương thức thanh toán không được hỗ trợ");
     }
 
     @Override
@@ -1500,11 +1487,6 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
             userInfo.put("email", email);
         }
         return userInfo;
-    }
-
-    private String fakePaymentCode(String method) {
-        return method + "-FAKE-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-                + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     }
 
     private BigDecimal money(BigDecimal value) {
