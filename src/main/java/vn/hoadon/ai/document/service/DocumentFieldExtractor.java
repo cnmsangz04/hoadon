@@ -21,7 +21,7 @@ public class DocumentFieldExtractor {
     private static final Pattern DATE = Pattern.compile("(?<!\\d)(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})(?!\\d)");
     private static final Pattern ISO_DATE = Pattern.compile("(?<!\\d)(\\d{4})-(\\d{1,2})-(\\d{1,2})(?!\\d)");
     private static final Pattern WORD_DATE = Pattern.compile("(?iu)ngày\\s+(\\d{1,2})\\s+tháng\\s+(\\d{1,2})\\s+năm\\s+(\\d{4})");
-    private static final Pattern MONEY = Pattern.compile("(?<![\\d.,])(\\d{1,3}(?:[.,\\s]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?![\\d.,])");
+    private static final Pattern MONEY = Pattern.compile("(?<![\\d.,])(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?![\\d.,])");
     private static final Pattern ITEM_LINE = Pattern.compile(
             "(?iu)^(?:\\d{1,3}[.)]?\\s+)?(.{3,100}?)\\s+(cái|cai|chiếc|chiec|bộ|bo|hộp|hop|kg|g|tấn|tan|m|m2|m²|m3|m³|lít|lit|chai|thùng|thung|dịch vụ|dich vu|lần|lan|giờ|gio|ngày|ngay|tháng|thang)\\s+([\\d.,]+)\\s+([\\d.,]+)(?:\\s+(\\d{1,2}%|kct|kkknt))?\\s+([\\d.,]+)$");
 
