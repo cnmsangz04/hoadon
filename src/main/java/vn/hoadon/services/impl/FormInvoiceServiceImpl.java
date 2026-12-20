@@ -260,14 +260,20 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
     private void synchronizeActivation(FormInvoiceEntity form, boolean wasActive) {
         if (TemplateDocumentType.isErrorNotice(form.getDocumentType())
                 || TemplateDocumentType.isRegisterInvoice(form.getDocumentType())) {
-            if (Integer.valueOf(1).equals(form.getStatus())) repo.deactivateSystemDocumentType(form.getDocumentType(), form.getId());
+            if (Integer.valueOf(1).equals(form.getStatus())) {
+                form.setStatus(0);
+                repo.deactivateSystemDocumentType(form.getDocumentType(), form.getId());
+                form.setStatus(1);
+            }
             return;
         }
         if (!Integer.valueOf(0).equals(form.getSystem())) return;
         boolean active = Integer.valueOf(1).equals(form.getStatus());
         if (active) {
+            form.setStatus(0);
             if (form.getCategory() == 6) repo.deactivateOthersByStockIssueType(form.getCompanyId(), form.getCategory(), form.getStockIssueType(), form.getId());
             else repo.deactivateOthers(form.getCompanyId(), form.getCategory(), form.getId());
+            form.setStatus(1);
         }
         if (form.getCategory() == 6) return;
         var selection = defaults.findByCompanyIdAndCategory(form.getCompanyId(), form.getCategory()).orElse(null);
