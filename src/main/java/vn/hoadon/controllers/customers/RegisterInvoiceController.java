@@ -331,7 +331,6 @@ public class RegisterInvoiceController extends BaseController {
         // Signing and responses
         e.setSignedXml(src.getSignedXml());
         e.setSignatureInfo(src.getSignatureInfo());
-        e.setTemplateVersionId(src.getTemplateVersionId());
         // Preserve signature date
         try { e.setSignDate(src.getSignDate()); } catch (NoSuchMethodError | Exception ignored) {}
         e.setResponseReceiveFile(src.getResponseReceiveFile());

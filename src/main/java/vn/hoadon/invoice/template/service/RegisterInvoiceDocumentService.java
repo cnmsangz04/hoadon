@@ -65,28 +65,19 @@ public class RegisterInvoiceDocumentService {
         RegisterInvoiceEntity declaration = declarations.findByIdAndCompanyId(id, companyId)
                 .orElseThrow(TemplateException::missing);
         boolean signed = declaration.getSignedXml() != null && !declaration.getSignedXml().isBlank();
-        InvoiceTemplateVersionEntity version = versionFor(declaration, signed);
+        InvoiceTemplateVersionEntity version = versionFor();
         String xml = signed ? declaration.getSignedXml() : registerService.buildUnsignedXml(declaration);
         return new RenderInput(readLayout(version.getSourceContent()), xml, version, context(declaration, xml));
     }
 
-    private InvoiceTemplateVersionEntity versionFor(RegisterInvoiceEntity declaration, boolean signed) {
-        if (declaration.getTemplateVersionId() != null) {
-            return requireVersion(versions.findById(declaration.getTemplateVersionId()).orElseThrow(TemplateException::missing));
-        }
+    private InvoiceTemplateVersionEntity versionFor() {
         FormInvoiceEntity form = forms.findTopBySystemAndDocumentTypeAndStatusOrderByUpdatedAtDesc(
                 1, TemplateDocumentType.REGISTER_INVOICE, 1)
                 .orElseThrow(() -> TemplateException.invalid("REGISTER_INVOICE_TEMPLATE_MISSING", "Chưa kích hoạt mẫu tờ khai"));
         if (form.getTemplateVersionId() == null) {
             throw TemplateException.invalid("REGISTER_INVOICE_TEMPLATE_MISSING", "Mẫu tờ khai chưa có phiên bản đã phát hành");
         }
-        InvoiceTemplateVersionEntity version = requireVersion(
-                versions.findById(form.getTemplateVersionId()).orElseThrow(TemplateException::missing));
-        if (signed) {
-            declaration.setTemplateVersionId(version.getId());
-            declarations.saveAndFlush(declaration);
-        }
-        return version;
+        return requireVersion(versions.findById(form.getTemplateVersionId()).orElseThrow(TemplateException::missing));
     }
 
     private InvoiceTemplateVersionEntity requireVersion(InvoiceTemplateVersionEntity version) {

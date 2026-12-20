@@ -60,29 +60,21 @@ public class ErrorMessageDocumentService {
 
     private RenderInput resolve(Long companyId, Long id) {
         ErrorMessageEntity message = messages.findByIdAndCompanyId(id, companyId).orElseThrow(TemplateException::missing);
-        InvoiceTemplateVersionEntity version = versionFor(message);
+        InvoiceTemplateVersionEntity version = versionFor();
         var layout = readLayout(version.getSourceContent());
         String xml = message.getSignedXml() != null && !message.getSignedXml().isBlank()
                 ? message.getSignedXml() : messageService.buildUnsignedXml(message);
         return new RenderInput(layout, xml, version, context(message, xml));
     }
 
-    private InvoiceTemplateVersionEntity versionFor(ErrorMessageEntity message) {
-        if (message.getTemplateVersionId() != null) {
-            InvoiceTemplateVersionEntity version = versions.findById(message.getTemplateVersionId()).orElseThrow(TemplateException::missing);
-            return requireNoticeVersion(version);
-        }
+    private InvoiceTemplateVersionEntity versionFor() {
         FormInvoiceEntity form = forms.findTopBySystemAndDocumentTypeAndStatusOrderByUpdatedAtDesc(
                 1, TemplateDocumentType.ERROR_NOTICE, 1)
                 .orElseThrow(() -> TemplateException.invalid("ERROR_NOTICE_TEMPLATE_MISSING", "Chưa kích hoạt mẫu thông báo sai sót"));
         if (form.getTemplateVersionId() == null) {
             throw TemplateException.invalid("ERROR_NOTICE_TEMPLATE_MISSING", "Mẫu thông báo sai sót chưa có phiên bản đã phát hành");
         }
-        InvoiceTemplateVersionEntity version = requireNoticeVersion(
-                versions.findById(form.getTemplateVersionId()).orElseThrow(TemplateException::missing));
-        message.setTemplateVersionId(version.getId());
-        messages.saveAndFlush(message);
-        return version;
+        return requireNoticeVersion(versions.findById(form.getTemplateVersionId()).orElseThrow(TemplateException::missing));
     }
 
     private InvoiceTemplateVersionEntity requireNoticeVersion(InvoiceTemplateVersionEntity version) {

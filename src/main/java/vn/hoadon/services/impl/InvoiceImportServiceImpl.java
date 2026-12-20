@@ -180,11 +180,11 @@ public class InvoiceImportServiceImpl implements InvoiceImportService {
                     }
                 }
             }
-            addHeaderComment(sheet, helper, drawing, sheet.getRow(1).getCell(0),
+            addHeaderComment(sheet, helper, drawing, sampleCell(sheet, 1),
                     "HD001 có 2 dòng trong file mẫu, sau import sẽ tạo 1 hóa đơn có 2 dòng hàng.");
-            addHeaderComment(sheet, helper, drawing, sheet.getRow(2).getCell(0),
+            addHeaderComment(sheet, helper, drawing, sampleCell(sheet, 2),
                     "Dòng này vẫn thuộc hóa đơn HD001 vì có cùng Mã hóa đơn import.");
-            addHeaderComment(sheet, helper, drawing, sheet.getRow(3).getCell(0),
+            addHeaderComment(sheet, helper, drawing, sampleCell(sheet, 3),
                     "HD002 là mã khác nên sẽ tạo hóa đơn khác.");
 
             Sheet guide = workbook.createSheet("Hướng dẫn");
@@ -216,6 +216,12 @@ public class InvoiceImportServiceImpl implements InvoiceImportService {
                 {"PXK001", LocalDate.now(), "Chuyển khoản", "KH001", "Công ty TNHH Minh An", "Nguyễn Văn A", "0101234567", "12 Nguyễn Trãi, Hà Nội", "ketoan@minhan.vn", "0901000001", "VCB", "001100000001", "SP001", "Hàng hóa mẫu", "Cái", 2, 1500000, "", 1, "", reference, date, "Nguyễn Văn A", "Nguyễn Văn B", "Xe tải 29C-123.45"},
                 {"PXK001", LocalDate.now(), "Chuyển khoản", "KH001", "Công ty TNHH Minh An", "Nguyễn Văn A", "0101234567", "12 Nguyễn Trãi, Hà Nội", "ketoan@minhan.vn", "0901000001", "VCB", "001100000001", "SP002", "Vật tư mẫu", "Bộ", 1, 500000, "", 1, "", reference, date, "Nguyễn Văn A", "Nguyễn Văn B", "Xe tải 29C-123.45"}
         };
+    }
+
+    private Cell sampleCell(Sheet sheet, int rowIndex) {
+        if (sheet == null) return null;
+        Row row = sheet.getRow(rowIndex);
+        return row == null ? null : row.getCell(0);
     }
 
     private void addHeaderComment(Sheet sheet, CreationHelper helper, Drawing<?> drawing, Cell cell, String text) {
@@ -578,7 +584,11 @@ public class InvoiceImportServiceImpl implements InvoiceImportService {
                 if (total == null) total = quantity * price;
 
                 Short vatRate = salesInvoice ? null : vatRate(row, 18);
-                Integer vatRateOther = salesInvoice ? 0 : integer(row, 19);
+                Integer vatRateOther = 0;
+                if (!salesInvoice) {
+                    vatRateOther = integer(row, 19);
+                    if (vatRateOther == null) vatRateOther = 0;
+                }
                 if (!salesInvoice) {
                     if (vatRate == null) vatRate = 10;
                     if (vatRate == -3 && vatRateOther == null) vatRateOther = 0;

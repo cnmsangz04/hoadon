@@ -13,7 +13,6 @@ import vn.hoadon.repositories.CompanyRepository;
 import vn.hoadon.repositories.LegalRepresentativeRepository;
 import vn.hoadon.repositories.ProvinceRepository;
 import vn.hoadon.repositories.RegisterInvoiceRepository;
-import vn.hoadon.repositories.FormInvoiceRepository;
 import vn.hoadon.services.RegisterInvoiceService;
 import vn.hoadon.util.RegisterInvoiceXmlBuilder;
 
@@ -27,18 +26,14 @@ public class RegisterInvoiceServiceImpl implements RegisterInvoiceService {
     private final CompanyRepository companyRepository;
     private final LegalRepresentativeRepository legalRepresentativeRepository;
     private final ProvinceRepository provinceRepository;
-    private final FormInvoiceRepository formInvoiceRepository;
-
     public RegisterInvoiceServiceImpl(RegisterInvoiceRepository repository,
                                       CompanyRepository companyRepository,
                                       LegalRepresentativeRepository legalRepresentativeRepository,
-                                      ProvinceRepository provinceRepository,
-                                      FormInvoiceRepository formInvoiceRepository) {
+                                      ProvinceRepository provinceRepository) {
         this.repository = repository;
         this.companyRepository = companyRepository;
         this.legalRepresentativeRepository = legalRepresentativeRepository;
         this.provinceRepository = provinceRepository;
-        this.formInvoiceRepository = formInvoiceRepository;
     }
 
     @Override
@@ -88,7 +83,6 @@ public class RegisterInvoiceServiceImpl implements RegisterInvoiceService {
             existing.setIntegratedDocuments(patch.getIntegratedDocuments());
             existing.setSignedXml(patch.getSignedXml());
             existing.setSignatureInfo(patch.getSignatureInfo());
-            if (patch.getTemplateVersionId() != null) existing.setTemplateVersionId(patch.getTemplateVersionId());
             existing.setSignDate(patch.getSignDate());
             existing.setStatus(patch.getStatus());
             existing.setResponseReceiveFile(patch.getResponseReceiveFile());
@@ -107,12 +101,6 @@ public class RegisterInvoiceServiceImpl implements RegisterInvoiceService {
             existing.setSignDate(java.time.LocalDateTime.now());
             // Cập nhật status to 1 (signed) as required by spec
             existing.setStatus(1);
-            if (existing.getTemplateVersionId() == null) {
-                formInvoiceRepository.findTopBySystemAndDocumentTypeAndStatusOrderByUpdatedAtDesc(
-                        1, vn.hoadon.invoice.template.service.TemplateDocumentType.REGISTER_INVOICE, 1)
-                        .map(vn.hoadon.entity.FormInvoiceEntity::getTemplateVersionId)
-                        .ifPresent(existing::setTemplateVersionId);
-            }
             existing.setUpdatedAt(java.time.LocalDateTime.now());
             return repository.save(existing);
         });
