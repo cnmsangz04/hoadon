@@ -273,9 +273,6 @@ public class InvoiceTemplateFieldGroupSchemaInitializer {
                 object.set("children", children);
                 changed = true;
             }
-            // Layouts created before document-specific catalogs were introduced
-            // could carry invoice-only signature fields into TBSS/DKSD templates.
-            // Convert only that legacy shape to the role-based signature block.
             if (documentType != TemplateDocumentType.INVOICE
                     && containsLegacyInvoiceSignatureField(node.path("children"))) {
                 object.remove("children");
