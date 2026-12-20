@@ -181,6 +181,7 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         if (!deactivating) validate(current);
         var access = new vn.hoadon.invoice.template.service.TemplateAccess(current.getCompanyId(), current.getUserId(), Integer.valueOf(1).equals(current.getSystem()));
         if (!deactivating) formTemplates.validateBinding(current, access);
+        formTemplates.synchronizeName(current, access);
         synchronizeActivation(current, wasActive);
         return Optional.of(repo.save(current));
     }

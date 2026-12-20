@@ -7,6 +7,8 @@ import vn.hoadon.invoice.template.persistence.InvoiceTemplateVersionEntity;
 import vn.hoadon.invoice.template.persistence.InvoiceTemplateVersionRepository;
 import vn.hoadon.repositories.FormInvoiceRepository;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Objects;
 
 @Service
@@ -37,6 +39,7 @@ public class InvoiceFormTemplateService {
             var details = templates.ensureDraft(form.getTemplateId(), access);
             access.requireWrite(details.template());
             validateBinding(form, access);
+            synchronizeName(form, access);
             return details;
         }
         var details = form.getTemplateVersionId() == null
@@ -54,6 +57,22 @@ public class InvoiceFormTemplateService {
     @Transactional
     public InvoiceTemplateService.Details editable(Long formId, String key, TemplateAccess access) {
         return editable(formId, key, access, null);
+    }
+
+    /**
+     * A form and its designer template keep their names in separate tables.
+     * Keep the designer-facing name aligned whenever the form name changes.
+     */
+    @Transactional
+    public void synchronizeName(vn.hoadon.entity.FormInvoiceEntity form, TemplateAccess access) {
+        if (form == null || form.getTemplateId() == null || !Objects.equals(form.getSystem(), access.systemManager() ? 1 : 0)) {
+            return;
+        }
+        var template = templates.require(form.getTemplateId(), access, true);
+        if (Objects.equals(template.getName(), form.getName())) return;
+        template.setName(form.getName());
+        template.setUpdatedBy(access.actorId());
+        template.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
     }
 
     @Transactional(readOnly = true)
