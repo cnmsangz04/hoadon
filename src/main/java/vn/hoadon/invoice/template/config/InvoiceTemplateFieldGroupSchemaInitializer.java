@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
+import vn.hoadon.invoice.template.service.TemplateDocumentType;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -245,7 +246,8 @@ public class InvoiceTemplateFieldGroupSchemaInitializer {
         for (LayoutRow row : rows) {
             try {
                 JsonNode layout = mapper.readTree(row.sourceContent());
-                boolean changed = addSignatureChildren(layout.path("body"));
+                int documentType = layout.path("documentType").asInt(TemplateDocumentType.INVOICE);
+                boolean changed = addSignatureChildren(layout.path("body"), documentType);
                 if (changed) {
                     jdbc.update("update invoice_template_drafts set source_content = ? where id = ?",
                             mapper.writeValueAsString(layout), row.id());
@@ -256,19 +258,31 @@ public class InvoiceTemplateFieldGroupSchemaInitializer {
         }
     }
 
-    private boolean addSignatureChildren(JsonNode node) {
+    private boolean addSignatureChildren(JsonNode node, int documentType) {
         if (node == null || !node.isObject()) return false;
         boolean changed = false;
         if ("signatureSummary".equals(node.path("type").asText())) {
             String id = node.path("id").asText("signature");
             ObjectNode object = (ObjectNode) node;
-            if (!node.has("children")) {
+            if (documentType == TemplateDocumentType.INVOICE && !node.has("children")) {
                 ArrayNode children = mapper.createArrayNode();
                 children.add(textBlock(id + "Signature", "Signature", true));
                 children.add(textBlock(id + "By", "Ký bởi:", false));
                 children.add(fieldBlock(id + "Signer", "seller.Ten", ""));
                 children.add(fieldBlock(id + "SignedAt", "invoice.DSCKS.NBan.Signature.SignedAt", "Ký ngày"));
                 object.set("children", children);
+                changed = true;
+            }
+            // Layouts created before document-specific catalogs were introduced
+            // could carry invoice-only signature fields into TBSS/DKSD templates.
+            // Convert only that legacy shape to the role-based signature block.
+            if (documentType != TemplateDocumentType.INVOICE
+                    && containsLegacyInvoiceSignatureField(node.path("children"))) {
+                object.remove("children");
+                if (!"NNT".equals(node.path("signatureRole").asText())
+                        && !"NMua".equals(node.path("signatureRole").asText())) {
+                    object.put("signatureRole", "NNT");
+                }
                 changed = true;
             }
             if (!node.has("widthMm")) {
@@ -294,8 +308,23 @@ public class InvoiceTemplateFieldGroupSchemaInitializer {
             }
         }
         JsonNode children = node.path("children");
-        if (children.isArray()) for (JsonNode child : children) changed |= addSignatureChildren(child);
+        if (children.isArray()) for (JsonNode child : children) changed |= addSignatureChildren(child, documentType);
         return changed;
+    }
+
+    private boolean containsLegacyInvoiceSignatureField(JsonNode node) {
+        if (node == null || node.isMissingNode()) return false;
+        if (node.isObject()) {
+            if ("field".equals(node.path("type").asText())) {
+                String fieldKey = node.path("fieldKey").asText();
+                if ("seller.Ten".equals(fieldKey)
+                        || "invoice.DSCKS.NBan.Signature.SignedAt".equals(fieldKey)) return true;
+            }
+            for (JsonNode child : node) if (containsLegacyInvoiceSignatureField(child)) return true;
+        } else if (node.isArray()) {
+            for (JsonNode child : node) if (containsLegacyInvoiceSignatureField(child)) return true;
+        }
+        return false;
     }
 
     private ObjectNode textBlock(String id, String text, boolean bold) {
