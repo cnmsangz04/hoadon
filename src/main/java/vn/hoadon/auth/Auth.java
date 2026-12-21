@@ -3,8 +3,11 @@ package vn.hoadon.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +28,7 @@ import vn.hoadon.repositories.UserRepository;
 import vn.hoadon.security.JwtUtil;
 import vn.hoadon.services.CompanyIpSecurityService;
 import vn.hoadon.services.MailQueueService;
+import vn.hoadon.services.TaxCodeLookupService;
 import vn.hoadon.services.UserService;
 import vn.hoadon.util.ClientIpUtil;
 
@@ -48,6 +52,7 @@ public class Auth {
     @Autowired private LoginHistoryRepository loginHistoryRepository;
     @Autowired private LoginSessionRepository loginSessionRepository;
     @Autowired private CompanyIpSecurityService companyIpSecurityService;
+    @Autowired private TaxCodeLookupService taxCodeLookupService;
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -188,6 +193,17 @@ public class Auth {
         resp.put("message", "Đăng ký thành công. Hồ sơ đang chờ quản trị viên duyệt.");
         resp.put("requestId", request.getId());
         return ResponseEntity.ok(resp);
+    }
+
+    @GetMapping("/tax-code-lookup/{taxCode}")
+    public ResponseEntity<?> lookupTaxCode(@PathVariable String taxCode) {
+        try {
+            return ResponseEntity.ok(taxCodeLookupService.lookup(taxCode));
+        } catch (TaxCodeLookupService.LookupException ex) {
+            HttpStatus status = HttpStatus.resolve(ex.getStatus());
+            return ResponseEntity.status(status != null ? status : HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("message", ex.getMessage()));
+        }
     }
 
     @PostMapping("/forgot/resend")

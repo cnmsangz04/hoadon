@@ -25,9 +25,27 @@
             </b-form-group>
 
             <b-form-group :label="$t('auth.taxCode')" :state="state('taxcode')">
-              <div class="input-with-icon">
-                <b-form-input v-model.trim="form.taxcode" :state="state('taxcode')" required :placeholder="$t('auth.taxCodePlaceholder')" />
-              </div>
+              <b-input-group>
+                <b-form-input
+                  v-model.trim="form.taxcode"
+                  :state="state('taxcode')"
+                  required
+                  :placeholder="$t('auth.taxCodePlaceholder')"
+                  :disabled="lookingUpTaxCode"
+                  @keyup.enter="lookupTaxCode"
+                />
+                <b-input-group-append>
+                  <b-button
+                    variant="outline-primary"
+                    :disabled="lookingUpTaxCode || !String(form.taxcode || '').trim()"
+                    title="Tra cứu thông tin doanh nghiệp"
+                    @click="lookupTaxCode"
+                  >
+                    <b-spinner v-if="lookingUpTaxCode" small />
+                    <template v-else><i class="fas fa-search mr-1"></i>Tra cứu</template>
+                  </b-button>
+                </b-input-group-append>
+              </b-input-group>
               <b-form-invalid-feedback :state="state('taxcode')">{{ errors.taxcode }}</b-form-invalid-feedback>
             </b-form-group>
 
@@ -87,6 +105,7 @@ export default {
   data() {
     return {
       loading: false,
+      lookingUpTaxCode: false,
       form: {
         companyName: '',
         taxcode: '',
@@ -128,6 +147,34 @@ export default {
         if (!this.errors[key]) delete this.errors[key]
       })
       return !hasErrors(this.errors)
+    },
+    async lookupTaxCode() {
+      let taxcode = String(this.form.taxcode || '').replace(/\s+/g, '')
+      if (/^\d{13}$/.test(taxcode)) taxcode = `${taxcode.slice(0, 10)}-${taxcode.slice(10)}`
+      if (!/^(?:\d{10}(?:-\d{3})?|\d{12})$/.test(taxcode)) {
+        this.errors.taxcode = 'Mã số thuế phải gồm 10 số, 10 số-3 số chi nhánh hoặc 12 số'
+        return
+      }
+
+      this.lookingUpTaxCode = true
+      try {
+        const { data } = await axios.get(`/auth/tax-code-lookup/${encodeURIComponent(taxcode)}`, {
+          meta: { suppressGlobalErrorToast: true },
+        })
+        this.form.taxcode = data.taxCode || taxcode
+        this.form.companyName = data.name || this.form.companyName
+        this.form.address = data.address || this.form.address
+        delete this.errors.taxcode
+        delete this.errors.companyName
+        delete this.errors.address
+        const status = data.status ? ` - ${data.status}` : ''
+        this.$toastr && this.$toastr.success(`Đã lấy thông tin: ${data.name}${status}`, 'Tra cứu mã số thuế')
+      } catch (e) {
+        const message = e?.response?.data?.message || 'Không tra cứu được mã số thuế lúc này'
+        this.$toastr && this.$toastr.error(message, 'Tra cứu mã số thuế')
+      } finally {
+        this.lookingUpTaxCode = false
+      }
     },
     async submit() {
       if (!this.validate()) return

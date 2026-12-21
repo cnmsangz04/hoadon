@@ -16,7 +16,7 @@ function isAdminContext() {
 }
 
 // Các endpoint không bao giờ gửi kèm token (route xác thực công khai)
-const PUBLIC_PATHS = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password', '/public/']
+const PUBLIC_PATHS = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password', '/auth/tax-code-lookup/', '/public/']
 
 // Chặn overlay dev server cho các lỗi quyền đã được interceptor xử lý bằng toast/redirect.
 try {
