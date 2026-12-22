@@ -48,7 +48,10 @@ public class TesseractCliOcrEngine implements OcrEngine {
             command.add(safeLanguages());
             command.add("--psm");
             command.add("6");
-            command.add("tsv");
+            // Do not rely on the optional tessdata/configs/tsv file. Some Windows
+            // installations expose only traineddata through TESSDATA_PREFIX.
+            command.add("-c");
+            command.add("tessedit_create_tsv=1");
             Process process = new ProcessBuilder(command).directory(directory.toFile()).start();
             int limit = Math.max(10_000, properties.getMaxOutputCharacters() * 4);
             FutureTask<byte[]> stdout = reader(process.getInputStream(), limit);
