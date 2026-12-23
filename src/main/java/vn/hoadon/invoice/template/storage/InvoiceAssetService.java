@@ -4,7 +4,6 @@ import vn.hoadon.invoice.template.render.InvoicePdfRenderer;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.hoadon.invoice.template.config.InvoiceTemplateProperties;
@@ -67,13 +66,6 @@ public class InvoiceAssetService {
                     mime = "font/ttf";
                     metadata.put("family", font.getFamily(Locale.ROOT));
                 }
-                case "PDF_REFERENCE" -> {
-                    try (PDDocument pdf = PDDocument.load(bytes)) {
-                        if (pdf.isEncrypted() || pdf.getNumberOfPages() > properties.getMaxPages()) throw TemplateException.invalid("INVALID_PDF", "PDF mã hóa hoặc vượt giới hạn trang");
-                        metadata.put("pageCount", pdf.getNumberOfPages());
-                    }
-                    mime = "application/pdf";
-                }
                 default -> throw TemplateException.invalid("INVALID_ASSET_KIND", "Loại tài nguyên không được hỗ trợ");
             }
         } catch (TemplateException ex) { throw ex; }
@@ -88,7 +80,7 @@ public class InvoiceAssetService {
 
     private InvoiceAssetEntity store(byte[] bytes, String kind, String mime, String metadata, String scope,
                                      Long companyId, Long actorId, Long storageCompanyId) {
-        if (!Set.of("IMAGE", "FONT", "PDF_REFERENCE").contains(kind)) throw TemplateException.invalid("INVALID_ASSET_KIND", "Loại tài nguyên không được hỗ trợ");
+        if (!Set.of("IMAGE", "FONT").contains(kind)) throw TemplateException.invalid("INVALID_ASSET_KIND", "Loại tài nguyên không được hỗ trợ");
         if (bytes.length > properties.getMaxInputBytes()) throw TemplateException.invalid("ASSET_SIZE_LIMIT", "Tài nguyên vượt giới hạn");
         InvoiceAssetEntity asset = new InvoiceAssetEntity();
         asset.setScope(scope);
@@ -106,7 +98,6 @@ public class InvoiceAssetService {
 
     private static String extension(String kind, String mime) {
         if ("FONT".equals(kind)) return ".ttf";
-        if ("PDF_REFERENCE".equals(kind)) return ".pdf";
         return "image/png".equalsIgnoreCase(mime) ? ".png" : ".jpg";
     }
 

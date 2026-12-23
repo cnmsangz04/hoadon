@@ -108,8 +108,7 @@ public class InvoiceTemplateStorageCleanupService {
         if (!snapshot.assetIds().isEmpty()) {
             entityManager.createNativeQuery("delete from invoice_assets where id in (:ids) " +
                             "and not exists (select 1 from invoice_asset_pins p where p.asset_id = invoice_assets.id) " +
-                            "and not exists (select 1 from invoice_template_version_assets va where va.asset_id = invoice_assets.id) " +
-                            "and not exists (select 1 from invoice_template_import_jobs ij where ij.source_asset_id = invoice_assets.id)")
+                            "and not exists (select 1 from invoice_template_version_assets va where va.asset_id = invoice_assets.id)")
                     .setParameter("ids", snapshot.assetIds()).executeUpdate();
         }
         entityManager.flush();
@@ -262,8 +261,7 @@ public class InvoiceTemplateStorageCleanupService {
         List<Object[]> orphanAssets = entityManager.createQuery(
                         "select a.id, a.storageKey from InvoiceAssetEntity a " +
                                 "where not exists (select p.id from InvoiceAssetPinEntity p where p.assetId = a.id) " +
-                                "and not exists (select v.id from InvoiceTemplateVersionAssetEntity v where v.assetId = a.id) " +
-                                "and not exists (select i.id from InvoiceTemplateImportJobEntity i where i.sourceAssetId = a.id)", Object[].class)
+                                "and not exists (select v.id from InvoiceTemplateVersionAssetEntity v where v.assetId = a.id)", Object[].class)
                 .getResultList();
         if (orphanAssets.isEmpty()) return;
         List<Long> ids = orphanAssets.stream().map(row -> (Long) row[0]).toList();
