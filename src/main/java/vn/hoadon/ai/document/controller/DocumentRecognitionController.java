@@ -24,6 +24,6 @@ public class DocumentRecognitionController extends BaseController {
         if (user == null || user.getId() == null || user.getCompanyId() == null) {
             throw new IllegalArgumentException("Không xác định được tài khoản hoặc doanh nghiệp");
         }
-        return ResponseEntity.ok(recognitionService.recognize(user.getCompanyId(), category, file));
+        return ResponseEntity.ok(recognitionService.recognize(user.getId(), user.getCompanyId(), category, file));
     }
 }

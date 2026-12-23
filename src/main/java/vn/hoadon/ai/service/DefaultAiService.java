@@ -60,6 +60,7 @@ public class DefaultAiService implements AiService {
         int attempts = 1;
 
         AiDataSanitizer.ProtectedData protectedData = context.feature() == AiFeature.INVOICE_ASSISTANT
+                || context.feature() == AiFeature.DOCUMENT_RECOGNITION
                 ? dataSanitizer.protect(request.prompt())
                 : new AiDataSanitizer.ProtectedData(dataSanitizer.sanitize(request.prompt()), Map.of());
         AiProviderRequest providerRequest = toProviderRequest(request, protectedData.prompt());

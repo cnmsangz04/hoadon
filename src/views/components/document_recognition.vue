@@ -19,7 +19,7 @@
         />
       </div>
       <div v-if="!embedded" class="recognition-footer">
-        <span class="recognition-hint"><i class="fas fa-lock" aria-hidden="true"></i> Xử lý nội bộ · Tối đa 10 MB</span>
+        <span class="recognition-hint"><i class="fas fa-shield-alt" aria-hidden="true"></i> OCR nội bộ · Gemini chuẩn hóa · Tối đa 10 MB</span>
         <div class="recognition-buttons">
           <b-button v-if="result || file" size="sm" variant="outline-secondary" :disabled="busy" @click="reset">Hủy</b-button>
           <b-button size="sm" variant="primary" :disabled="busy || !file" @click="recognize">
