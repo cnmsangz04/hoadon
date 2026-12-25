@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.hoadon.invoice.template.persistence.*;
 import vn.hoadon.invoice.template.service.TemplateException;
-import vn.hoadon.invoice.template.service.TemplateDocumentType;
 import vn.hoadon.invoice.template.storage.DocumentStorage;
 
 import java.time.*;
@@ -84,11 +83,6 @@ public class InvoiceFieldCatalog {
         return latest().forDocumentType(documentType);
     }
 
-    /**
-     * Existing layouts can keep an older catalog version. Keep the two XML
-     * document fields available in those snapshots after the old CONTEXT
-     * fields were removed from the working catalog.
-     */
     private InvoiceCatalogSnapshot ensureCompatibilityFields(InvoiceCatalogSnapshot source) {
         List<InvoiceCatalogSnapshot.Group> groups = new ArrayList<>(source.groups());
         if (groups.stream().noneMatch(group -> "invoice".equals(group.code()))) {

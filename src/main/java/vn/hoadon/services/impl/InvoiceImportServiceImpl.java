@@ -653,10 +653,6 @@ public class InvoiceImportServiceImpl implements InvoiceImportService {
         return rate + ":" + other;
     }
 
-    private FormInvoiceEntity resolveActiveForm(Long companyId, Integer category) throws Exception {
-        return resolveActiveForm(companyId, category, null);
-    }
-
     private FormInvoiceEntity resolveActiveForm(Long companyId, Integer category, Integer stockIssueType) throws Exception {
         FormInvoiceEntity activeForm;
         if (Integer.valueOf(6).equals(category)) {

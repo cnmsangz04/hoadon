@@ -15,9 +15,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Validate signed registration declaration XML before simulating CQT responses.
- */
 public final class RegisterInvoiceXmlTaxValidator {
     private RegisterInvoiceXmlTaxValidator() {}
 
@@ -95,7 +92,6 @@ public final class RegisterInvoiceXmlTaxValidator {
         try {
             factory.setFeature(feature, enabled);
         } catch (Exception ignore) {
-            // Some XML parsers do not expose every hardening feature.
         }
     }
 
@@ -257,15 +253,6 @@ public final class RegisterInvoiceXmlTaxValidator {
         return value;
     }
 
-    private static String requireTagThenOptionalLength(List<String> errors, Element parent, String path, String tag, int maxLen) {
-        Element child = requireChild(errors, parent, path, tag);
-        String value = text(child);
-        if (hasText(value) && value.length() > maxLen) {
-            errors.add(path + "/" + tag + ": vượt quá " + maxLen + " ký tự");
-        }
-        return value;
-    }
-
     private static String optionalLength(List<String> errors, Element parent, String path, String tag, int maxLen) {
         Element child = child(parent, tag);
         String value = text(child);
@@ -299,15 +286,6 @@ public final class RegisterInvoiceXmlTaxValidator {
     private static String requireDateTime(List<String> errors, Element parent, String path, String tag) {
         String value = requireText(errors, parent, path, tag, null);
         validateDateTime(errors, path + "/" + tag, value);
-        return value;
-    }
-
-    private static String requireTagThenOptionalDate(List<String> errors, Element parent, String path, String tag) {
-        Element child = requireChild(errors, parent, path, tag);
-        String value = text(child);
-        if (hasText(value)) {
-            validateDate(errors, path + "/" + tag, value);
-        }
         return value;
     }
 

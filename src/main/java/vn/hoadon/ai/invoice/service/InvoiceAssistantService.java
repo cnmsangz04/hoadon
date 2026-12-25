@@ -310,7 +310,7 @@ public class InvoiceAssistantService {
                     continue;
                 }
                 List<CustomersEntity> candidates = customerCandidates(companyId, action.target());
-                CustomersEntity selected = selectCustomer(action, candidates, selections.get(action.id()), companyId);
+                CustomersEntity selected = selectCustomer(candidates, selections.get(action.id()), companyId);
                 if (selected != null) resolved.put(action.id(), resolvedCustomer(selected, action));
                 else if (candidates.isEmpty()) resolved.put(action.id(), resolvedCustomer(action));
                 else choices.add(customerChoice(action, candidates));
@@ -320,12 +320,12 @@ public class InvoiceAssistantService {
                     continue;
                 }
                 List<ProductsEntity> candidates = productCandidates(companyId, action.target());
-                ProductsEntity selected = selectProduct(action, candidates, selections.get(action.id()), companyId);
+                ProductsEntity selected = selectProduct(candidates, selections.get(action.id()), companyId);
                 if (selected != null) resolved.put(action.id(), resolvedItem(selected, action));
                 else choices.add(productChoice(action, candidates));
             } else if ("UPDATE_ITEM".equals(action.action()) || "REMOVE_ITEM".equals(action.action())) {
                 List<Integer> rows = matchingRows(snapshot.path("detail"), action.target());
-                Integer selected = selectRow(action, rows, selections.get(action.id()));
+                Integer selected = selectRow(rows, selections.get(action.id()));
                 if (selected == null) choices.add(rowChoice(action, snapshot.path("detail"), rows));
                 else resolved.put(action.id(), selected);
             }
@@ -624,7 +624,7 @@ public class InvoiceAssistantService {
                         || normalizeNeedle(p.getName()).contains(normalized)).limit(limit).toList();
     }
 
-    private CustomersEntity selectCustomer(ParsedAction action, List<CustomersEntity> candidates, Long selectedId,
+    private CustomersEntity selectCustomer(List<CustomersEntity> candidates, Long selectedId,
                                            long companyId) {
         if (selectedId != null) return candidates.stream().filter(c -> selectedId.equals(c.getId())
                 && companyId == c.getCompanyId()).findFirst()
@@ -632,7 +632,7 @@ public class InvoiceAssistantService {
         return candidates.size() == 1 ? candidates.get(0) : null;
     }
 
-    private ProductsEntity selectProduct(ParsedAction action, List<ProductsEntity> candidates, Long selectedId,
+    private ProductsEntity selectProduct(List<ProductsEntity> candidates, Long selectedId,
                                          long companyId) {
         if (selectedId != null) return candidates.stream().filter(p -> selectedId.equals(p.getId())
                 && companyId == p.getCompanyId()).findFirst()
@@ -640,7 +640,7 @@ public class InvoiceAssistantService {
         return candidates.size() == 1 ? candidates.get(0) : null;
     }
 
-    private Integer selectRow(ParsedAction action, List<Integer> rows, Long selectedId) {
+    private Integer selectRow(List<Integer> rows, Long selectedId) {
         if (selectedId != null) {
             int index = Math.toIntExact(selectedId - 1);
             if (!rows.contains(index)) throw new IllegalArgumentException("Dòng hàng hóa được chọn không hợp lệ");

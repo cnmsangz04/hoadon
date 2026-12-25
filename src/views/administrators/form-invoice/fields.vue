@@ -417,9 +417,6 @@ export default {
         return code === '6' ? ['6:1', '6:2'] : [code]
       }).filter((item, index, values) => item && values.indexOf(item) === index)
     },
-    invoiceTypeLabel(value) {
-      return this.invoiceTypeItems(value).map((option) => option.text).join(', ')
-    },
     invoiceTypeItems(value) {
       const selected = this.invoiceTypeSelections(value)
       return this.invoiceTypeOptions.filter((option) => selected.includes(option.value))

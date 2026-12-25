@@ -437,9 +437,6 @@ export default {
       } catch { return undefined }
     },
     isRoot() { return this.currentRole === 0 },
-    canListMembers() {
-      return this.abilities.canList || this.isRoot
-    },
     canSaveMembers() {
       return this.abilities.canSave || this.isRoot
     },
@@ -621,10 +618,6 @@ export default {
       const cid = item?.companyId ?? item?.company_id ?? item?.user?.companyId ?? item?.user?.company_id ?? this.currentCompanyId
       const n = Number(cid)
       return Number.isFinite(n) ? n : undefined
-    },
-    isSystemAdminAccount(item) {
-      const role = Number(item?.role ?? item?.user?.role)
-      return role === 1
     },
     roleCodeToText(item) {
       let code = item?.user?.role
@@ -929,7 +922,6 @@ export default {
       const uppers = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
       const digits = '23456789'
       const symbols = '!@#$%^&*()-_=+[]{}:;,./?'
-      const groups = [lowers, uppers, digits, symbols]
       function randFrom(str) { return str[Math.floor(Math.random() * str.length)] }
       let result = [randFrom(lowers), randFrom(uppers), randFrom(digits), randFrom(symbols)]
       const all = lowers + uppers + digits + symbols

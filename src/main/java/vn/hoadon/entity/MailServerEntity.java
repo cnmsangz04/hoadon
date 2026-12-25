@@ -14,35 +14,27 @@ public class MailServerEntity {
     @Column(name = "company_id", nullable = false)
     private Integer companyId;
 
-    /** SMTP host, e.g. smtp.gmail.com */
     @Column(name = "host", nullable = false, length = 255)
     private String host;
 
-    /** SMTP port, e.g. 587 */
     @Column(name = "port", nullable = false)
     private Integer port;
 
-    /** Login username / email address */
     @Column(name = "username", nullable = false, length = 255)
     private String username;
 
-    /** AES-encrypted SMTP password */
     @Column(name = "password", nullable = false, length = 512)
     private String password;
 
-    /** Display name shown in the From header */
     @Column(name = "from_name", columnDefinition = "NVARCHAR(255)")
     private String fromName;
 
-    /** From email address (defaults to username if null) */
     @Column(name = "from_email", length = 255)
     private String fromEmail;
 
-    /** 1 = STARTTLS, 2 = SSL/TLS, 0 = none */
     @Column(name = "encryption", nullable = false)
     private Short encryption;
 
-    /** 1 = active */
     @Column(name = "status", nullable = false)
     private Short status;
 

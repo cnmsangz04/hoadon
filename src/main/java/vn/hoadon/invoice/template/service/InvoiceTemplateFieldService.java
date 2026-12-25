@@ -259,7 +259,6 @@ public class InvoiceTemplateFieldService {
                 || input.label().length() > 500
                 || input.group() == null) invalid("Thiếu tên hoặc nhóm");
         var group = groups.findByCode(input.group()).orElseThrow(TemplateException::missing);
-        var working = catalog.working();
         if (!group.isActive())
             invalid("Nhóm đã ngừng sử dụng");
         if (input.sourcePath() == null || input.sourcePath().length() > 700)

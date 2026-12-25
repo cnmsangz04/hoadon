@@ -267,7 +267,6 @@
                   class="table-input"
                   @focus="checkProductUpdated"
                   @change="onName(data.index)"
-                  @keyup.alt.enter="onNewLineName(data.index)"
                   list="autoNameProduct"
                   :ref="'nameTextarea' + data.index"
                   :disabled="frmData.detail[data.index].disable || false"
@@ -279,7 +278,6 @@
                   v-model="frmData.detail[data.index].name"
                   class="table-input"
                   @change="onName(data.index)"
-                  @keyup.alt.enter="onNewLineName(data.index)"
                   :ref="'nameTextarea' + data.index"
                   :disabled="frmData.detail[data.index].disable || false"
                 />
@@ -346,7 +344,7 @@
                   size="sm" 
                   v-model="frmData.detail[data.index].feature" 
                   class="table-select" 
-                  @change="onFeature($event, data.index)" 
+                  @change="onFeature"
                   :disabled="frmData.detail[data.index].disable || false"
                 >
                   <option v-for="item in feature" :key="item.value" :value="item.value">
@@ -1087,7 +1085,7 @@ export default {
       this.frmData.detail[idx].amount = Number(this.frmData.detail[idx].amount || 0)
       this.recalcTotals()
     },
-    onFeature (evt, idx) { this.recalcTotals() },
+    onFeature () { this.recalcTotals() },
     recalcTotals () {
       const rows = Array.isArray(this.frmData.detail) ? this.frmData.detail : []
       const sumIncluded = (getter) => rows.reduce((acc, r) => acc + (Number(r.feature) === 1 ? getter(r) : 0), 0)
@@ -1180,7 +1178,6 @@ export default {
     state (field) { return this.errors[field] ? false : null },
     invalidFeedback (field) { return this.errors[field] || '' },
     checkProductUpdated () {},
-    onNewLineName (idx) {},
     loadColumnTable () {
       const columns = [
         { key: 'num', label: '#', thClass: 'text-center', tdClass: 'text-center align-middle', stickyColumn: true },

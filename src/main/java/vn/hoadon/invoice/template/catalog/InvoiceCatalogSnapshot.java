@@ -292,11 +292,6 @@ public record InvoiceCatalogSnapshot(
                 .toList();
     }
 
-    /**
-     * A layout table is backed by one display group. The group's XML
-     * cardinality only controls whether the table receives one row or many;
-     * it does not decide whether the group can be used as a table.
-     */
     public boolean isTableGroup(String code) {
         var group = requireGroup(code);
         var dataset = datasets.stream().filter(item -> code.equals(item.code())).findFirst().orElse(null);

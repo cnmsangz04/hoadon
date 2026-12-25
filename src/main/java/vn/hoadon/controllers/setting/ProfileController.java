@@ -5,7 +5,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import vn.hoadon.dto.profile.ProfileDTO;
 import vn.hoadon.entity.CompanyEntity;
-import vn.hoadon.entity.LegalRepresentativeEntity;
 import vn.hoadon.entity.TaxAuthorityEntity;
 import vn.hoadon.entity.CompanyBankEntity;
 import vn.hoadon.entity.BankEntity;

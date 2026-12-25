@@ -6,11 +6,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class HomeController {
 
-    /**
-     * Vue Router uses history mode, so a browser refresh asks Spring Boot for
-     * the current UI path. Forward every UI route to the SPA entry point and
-     * let Vue resolve the page client-side.
-     */
     @GetMapping({
             "/",
             "/home",

@@ -17,9 +17,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Validate signed invoice XML before simulating the tax authority response.
- */
 public final class InvoiceXmlTaxValidator {
     private InvoiceXmlTaxValidator() {}
 
@@ -142,7 +139,6 @@ public final class InvoiceXmlTaxValidator {
         try {
             factory.setFeature(feature, enabled);
         } catch (Exception ignore) {
-            // Some XML parsers do not expose every hardening feature.
         }
     }
 

@@ -709,25 +709,6 @@ export default {
       this.$root.$emit('bv::show::modal', 'modalSalesInvoice')
       return false
     },
-    async downloadXml (item) {
-      const lookupCode = item?.lookupCode || item?.orderCode || item?.lookup_code
-      if (!lookupCode) {
-        this.$bvToast && this.$bvToast.toast('Không có mã tra cứu hóa đơn', { title: 'Lỗi', variant: 'danger', solid: true, autoHideDelay: 3000 })
-        return
-      }
-      await this.ensureSellerTaxcode()
-      window.open(this.invoicePublicUrl(lookupCode, '/download-xml'), '_blank')
-    },
-    async downloadPdf (item) {
-      const lookupCode = item?.lookupCode || item?.orderCode || item?.lookup_code
-      if (!lookupCode) {
-        this.$bvToast && this.$bvToast.toast('Không có mã tra cứu hóa đơn', { title: 'Lỗi', variant: 'danger', solid: true, autoHideDelay: 3000 })
-        return
-      }
-      await this.ensureSellerTaxcode()
-      window.open(this.invoicePublicUrl(lookupCode, '/download-pdf'), '_blank')
-    },
-
     print (lookupCode) {
       if (!lookupCode) {
         this.$bvToast && this.$bvToast.toast('Không có mã tra cứu hóa đơn', { title: 'Lỗi', variant: 'danger', solid: true, autoHideDelay: 3000 })

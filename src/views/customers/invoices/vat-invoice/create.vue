@@ -267,7 +267,6 @@
                   class="table-input"
                   @focus="checkProductUpdated"
                   @change="onName(data.index)"
-                  @keyup.alt.enter="onNewLineName(data.index)"
                   list="autoNameProduct"
                   :ref="'nameTextarea' + data.index"
                   :disabled="frmData.detail[data.index].disable || false"
@@ -279,7 +278,6 @@
                   v-model="frmData.detail[data.index].name"
                   class="table-input"
                   @change="onName(data.index)"
-                  @keyup.alt.enter="onNewLineName(data.index)"
                   :ref="'nameTextarea' + data.index"
                   :disabled="frmData.detail[data.index].disable || false"
                 />
@@ -336,7 +334,7 @@
                   size="sm" 
                   v-model="frmData.detail[data.index].vatRate" 
                   class="table-select" 
-                  @change="onVatRate($event, data.index)" 
+                  @change="onVatRate(data.index)"
                   :disabled="frmData.detail[data.index].disable || false"
                 >
                   <option v-for="item in app.optionVatRates" :key="item.code" :value="item.code">
@@ -347,7 +345,7 @@
                   <b-form-input 
                     v-model="frmData.detail[data.index].vatRateOther" 
                     class="table-input text-right" 
-                    @change="onVatRateOther($event, data.index)"
+                    @change="onVatRateOther(data.index)"
                   />
                   <span class="vat-percent">%</span>
                 </div>
@@ -368,7 +366,7 @@
                   v-model="frmData.detail[data.index].amount" 
                   class="table-input text-right" 
                   :formatter="splitNumberDecimal" 
-                  @change="onInputAmount(data.index)" 
+                  @change="onInputAmount"
                   :disabled="frmData.detail[data.index].disable || false"
                 />
               </template>
@@ -378,7 +376,7 @@
                   size="sm" 
                   v-model="frmData.detail[data.index].feature" 
                   class="table-select" 
-                  @change="onFeature($event, data.index)" 
+                  @change="onFeature"
                   :disabled="frmData.detail[data.index].disable || false"
                 >
                 <option v-for="item in featureOptions" :key="item.value" :value="item.value">
@@ -1187,11 +1185,11 @@ export default {
     onQuantity (idx) { this.recalcRowFromQuantityPrice(idx) },
     onPrice (idx) { this.recalcRowFromQuantityPrice(idx) },
     onTotal (idx) { this.recalcRowFromTotal(idx) },
-    onVatRate (evt, idx) { this.recalcRowFromVatRate(idx) },
-    onVatRateOther (evt, idx) { this.recalcRowFromVatRate(idx) },
+    onVatRate (idx) { this.recalcRowFromVatRate(idx) },
+    onVatRateOther (idx) { this.recalcRowFromVatRate(idx) },
     onVatAmount (idx) { this.recalcRowFromVatAmount(idx) },
-    onInputAmount (idx) { this.recalcTotals() },
-    onFeature (evt, idx) { this.recalcTotals() },
+    onInputAmount () { this.recalcTotals() },
+    onFeature () { this.recalcTotals() },
     recalcTotals () {
       const rows = Array.isArray(this.frmData.detail) ? this.frmData.detail : []
       const sumIncluded = (getter) => rows.reduce((acc, r) => acc + (Number(r.feature) === 1 ? getter(r) : 0), 0)
@@ -1286,7 +1284,6 @@ export default {
     state (field) { return this.errors[field] ? false : null },
     invalidFeedback (field) { return this.errors[field] || '' },
     checkProductUpdated () {},
-    onNewLineName (idx) {},
     loadColumnTable () {
       return [
         { key: 'num', label: '#', thClass: 'text-center', tdClass: 'text-center align-middle', stickyColumn: true },

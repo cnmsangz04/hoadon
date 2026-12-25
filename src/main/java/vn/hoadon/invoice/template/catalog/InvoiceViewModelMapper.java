@@ -53,7 +53,7 @@ public class InvoiceViewModelMapper {
             var groupRoots = elements(document, group.rootPath());
             if ("MANY".equals(group.cardinality())) {
                 List<Map<String, Object>> rows = new ArrayList<>();
-                for (var root : groupRoots) rows.add(mapGroupRow(root, group, groupFields, context, count));
+                for (var root : groupRoots) rows.add(mapGroupRow(root, groupFields, context, count));
                 result.put(group.code(), rows);
                 continue;
             }
@@ -61,7 +61,7 @@ public class InvoiceViewModelMapper {
                 throw TemplateException.invalid(
                         "DATASET_CARDINALITY", "Bảng dữ liệu đơn có nhiều dòng: " + group.code());
             }
-            result.putAll(mapGroupRow(groupRoots.isEmpty() ? null : groupRoots.getFirst(), group, groupFields, context, count));
+            result.putAll(mapGroupRow(groupRoots.isEmpty() ? null : groupRoots.getFirst(), groupFields, context, count));
         }
         if (documentType == TemplateDocumentType.ERROR_NOTICE) {
             deriveNoticeValues(result);
@@ -98,7 +98,6 @@ public class InvoiceViewModelMapper {
 
     private Map<String, Object> mapGroupRow(
             Element root,
-            InvoiceCatalogSnapshot.Group group,
             List<InvoiceCatalogSnapshot.Field> fields,
             Map<String, String> context,
             int[] count) {
@@ -392,7 +391,6 @@ public class InvoiceViewModelMapper {
         return current;
     }
 
-    /** Supports a small XML path predicate for repeated TTin nodes. */
     private record PathSegment(String name, String filterName, String filterValue) {
         static PathSegment parse(String value) {
             int open = value.indexOf('[');

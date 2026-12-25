@@ -59,10 +59,6 @@ public class InvoiceFormTemplateService {
         return editable(formId, key, access, null);
     }
 
-    /**
-     * A form and its designer template keep their names in separate tables.
-     * Keep the designer-facing name aligned whenever the form name changes.
-     */
     @Transactional
     public void synchronizeName(vn.hoadon.entity.FormInvoiceEntity form, TemplateAccess access) {
         if (form == null || form.getTemplateId() == null || !Objects.equals(form.getSystem(), access.systemManager() ? 1 : 0)) {

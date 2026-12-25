@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import vn.hoadon.entity.BankEntity;
 
 import java.util.List;
-import java.util.Optional;
 
 public interface BankRepository extends JpaRepository<BankEntity, Long>, JpaSpecificationExecutor<BankEntity>  {
     List<BankEntity> findByStatus(Integer status);

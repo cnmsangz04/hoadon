@@ -1,5 +1,4 @@
 import axios from 'axios'
-import toastr from 'toastr'
 import 'toastr/build/toastr.min.css'
 import { toastError, toastWarning, toastSuccess } from '@/utils/toast'
 import { getAuthToken, removeAuthToken } from '@/utils/authStorage'

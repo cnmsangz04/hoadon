@@ -157,7 +157,7 @@ public class Auth {
         user.setTimeReset(LocalDateTime.now().plusMinutes(5));
         userRepository.save(user);
 
-        String resetLink = buildResetLink(httpReq, token);
+        String resetLink = buildResetLink(token);
         boolean mailOk = enqueueResetPasswordMail(user, resetLink);
         return ResponseEntity.ok(new ForgotResponse(token, mailOk));
     }
@@ -246,7 +246,7 @@ public class Auth {
             }
         }
 
-        String resetLink = buildResetLink(httpReq, token);
+        String resetLink = buildResetLink(token);
         boolean mailOk = enqueueResetPasswordMail(user, resetLink);
         return ResponseEntity.ok(new ForgotResponse(token, mailOk));
     }
@@ -276,7 +276,7 @@ public class Auth {
         return ResponseEntity.ok("Cập nhật mật khẩu thành công");
     }
 
-    private String buildResetLink(HttpServletRequest httpReq, String token) {
+    private String buildResetLink(String token) {
         return frontendUrl.trim().replaceAll("/+$", "") + "/auth/reset-password/" + token;
     }
 
@@ -313,14 +313,6 @@ public class Auth {
         } catch (Exception ex) {
             return false;
         }
-    }
-
-    private String generateCompanyPrefix() {
-        String prefix;
-        do {
-            prefix = "CP" + System.currentTimeMillis();
-        } while (companyRepository.existsByPrefix(prefix));
-        return prefix;
     }
 
     private boolean isBlank(String value) {

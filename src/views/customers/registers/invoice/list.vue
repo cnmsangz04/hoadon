@@ -498,9 +498,6 @@ export default {
       if (!id) return
       this.$router.push({ name: 'CustomerRegisterInvoiceCreate', query: { copyFrom: String(id) } })
     },
-    openHistory(item) {
-      this.$router.push({ name: 'register-invoice-history', params: { id: item.id } })
-    },
     async downloadXml(item) {
       try {
         const res = await axios.get(`/register-invoices/${item.id}/download-xml`, {
@@ -579,13 +576,6 @@ export default {
         frame.style.height = `${height}px`
       } catch (e) {
         frame.style.height = '1px'
-      }
-    },
-    async updateStatus(id, status) {
-      try {
-        await axios.put(`/register-invoices/${id}/get`, { status })
-      } catch (e) {
-        // Lỗi đã được handler toàn cục hiển thị
       }
     },
     async deleteItem(item) {

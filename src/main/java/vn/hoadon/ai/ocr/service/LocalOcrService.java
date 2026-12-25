@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
@@ -47,15 +46,15 @@ public class LocalOcrService {
     }
 
     public OcrDocument extract(byte[] source, String filename) {
-        return extract(source, filename, Math.max(1, properties.getMaxPdfPages()), Math.max(1, properties.getMaxPdfPages()));
+        return extract(source, Math.max(1, properties.getMaxPdfPages()), Math.max(1, properties.getMaxPdfPages()));
     }
 
     public OcrDocument extractKnowledgePdf(byte[] source, int maxSourcePages) {
         if (!isPdf(source)) throw new IllegalArgumentException("Nội dung file không phải PDF hợp lệ");
-        return extract(source, "knowledge.pdf", Math.max(1, maxSourcePages), Math.max(1, properties.getMaxPdfPages()));
+        return extract(source, Math.max(1, maxSourcePages), Math.max(1, properties.getMaxPdfPages()));
     }
 
-    private OcrDocument extract(byte[] source, String filename, int maxSourcePages, int maxOcrPages) {
+    private OcrDocument extract(byte[] source, int maxSourcePages, int maxOcrPages) {
         validateSource(source);
         boolean acquired = false;
         long started = System.nanoTime();

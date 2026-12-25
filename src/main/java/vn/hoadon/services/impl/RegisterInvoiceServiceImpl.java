@@ -99,7 +99,6 @@ public class RegisterInvoiceServiceImpl implements RegisterInvoiceService {
             existing.setSignedXml(signedXml);
             existing.setSignatureInfo(signatureInfo);
             existing.setSignDate(java.time.LocalDateTime.now());
-            // Cập nhật status to 1 (signed) as required by spec
             existing.setStatus(1);
             existing.setUpdatedAt(java.time.LocalDateTime.now());
             return repository.save(existing);
@@ -248,7 +247,6 @@ public class RegisterInvoiceServiceImpl implements RegisterInvoiceService {
             if (signed != null && !signed.isBlank()) {
                 return signed;
             }
-            // Dự phòng: build unsigned XML from legal/company info
             return buildUnsignedXml(e);
         });
     }

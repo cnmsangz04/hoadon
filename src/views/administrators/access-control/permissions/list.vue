@@ -290,15 +290,6 @@ export default {
       const lvl = Number(this.form.level);
       return Number.isFinite(lvl) && lvl >= 0 && lvl <= 2;
     },
-    canSubmit() {
-      return (
-        !!this.form.name &&
-        !!this.form.displayName &&
-        this.validLevel &&
-        !!this.form.category &&
-        (this.form.status === 0 || this.form.status === 1)
-      );
-    }
   },
   mounted() {
     this.loadCategories();

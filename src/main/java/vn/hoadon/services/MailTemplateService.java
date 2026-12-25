@@ -2,7 +2,6 @@ package vn.hoadon.services;
 
 
 import vn.hoadon.dto.mail.MailTemplateDto;
-import vn.hoadon.entity.VatRatesEntity;
 
 import java.util.List;
 

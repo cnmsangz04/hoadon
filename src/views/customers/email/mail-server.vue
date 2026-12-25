@@ -176,7 +176,7 @@
 
 <script>
 import axios from '@/plugins/axios'
-import { email, firstError, hasErrors, numberRange, required } from '@/utils/validators'
+import { email, firstError, numberRange, required } from '@/utils/validators'
 
 export default {
   name: 'EmailMailServer',

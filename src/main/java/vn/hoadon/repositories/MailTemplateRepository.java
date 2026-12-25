@@ -3,7 +3,6 @@ package vn.hoadon.repositories;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import vn.hoadon.dto.mail.MailTemplateDto;
 import vn.hoadon.entity.MailTemplateEntity;
 
 import java.util.List;
@@ -14,7 +13,6 @@ public interface MailTemplateRepository extends JpaRepository<MailTemplateEntity
 
     MailTemplateEntity getById(Integer id);
 
-    /** Look up company-specific templates (system = 1) by key and companyId. */
     @Query("SELECT t FROM MailTemplateEntity t WHERE t.key = :key AND t.company.id = :companyId AND t.system = 1 ORDER BY t.status DESC, t.id ASC")
     List<MailTemplateEntity> findCompanyTemplatesByKeyAndCompanyId(@Param("key") String key, @Param("companyId") Integer companyId);
 
@@ -28,7 +26,6 @@ public interface MailTemplateRepository extends JpaRepository<MailTemplateEntity
         return list.isEmpty() ? null : list.get(0);
     }
 
-    /** Look up a system-wide template (system = 0) by key, ignoring company. */
     @Query("SELECT t FROM MailTemplateEntity t WHERE t.key = :key AND t.system = 0 ORDER BY t.id ASC")
     List<MailTemplateEntity> findSystemTemplatesByKey(@Param("key") String key);
 

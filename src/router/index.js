@@ -5,8 +5,6 @@ import authRoute from "./modules/auth";
 import settingRoute from './modules/setting';
 import administratorRoute from './modules/administrator';
 import CustomerIndex from '@/views/customers/index.vue'
-import SettingsIndex from '@/views/settings/index.vue'
-import AdministratorsIndex from '@/views/administrators/index.vue'
 import { parseJwt } from '@/utils/jwt'
 import { getAuthToken, removeAuthToken } from '@/utils/authStorage'
 

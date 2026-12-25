@@ -35,7 +35,6 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -642,99 +641,6 @@ public class RegisterInvoiceController extends BaseController {
         return toPaginationResponse(p);
     }
 
-    private Map<String, Object> toPaginationResponseOld(Page<RegisterInvoiceEntity> p) {
-        Map<String, Object> res = new HashMap<>();
-        long total = p.getTotalElements();
-        int size = p.getSize();
-        int currentPage = p.getNumber() + 1; // bắt đầu từ 1 for frontend
-        int lastPage = Math.max(1, p.getTotalPages());
-        int numberOfElements = p.getNumberOfElements();
-        long from = total == 0 ? 0 : ((long) (currentPage - 1) * size) + 1;
-        long to = total == 0 ? 0 : (from + numberOfElements - 1);
-
-        res.put("data", p.getContent());
-        res.put("total", total);
-        res.put("per_page", size);
-        res.put("current_page", currentPage);
-        res.put("last_page", lastPage);
-        res.put("from", from);
-        res.put("to", to);
-        res.put("prev_page_url", currentPage > 1 ? currentPage - 1 : null);
-        res.put("next_page_url", currentPage < lastPage ? currentPage + 1 : null);
-        return res;
-    }
-
-    private String toJson(Object v) {
-        if (v == null) return null;
-        try {
-            // Nếu đã giống chuỗi JSON thì giữ nguyên để tránh encode hai lần
-            if (v instanceof String s) {
-                String trimmed = s.trim();
-                if (trimmed.startsWith("[") && trimmed.endsWith("]")) return s; // array JSON
-                if (trimmed.startsWith("{") && trimmed.endsWith("}")) return s; // object JSON
-                // otherwise, serialize as JSON string
-                return mapper.writeValueAsString(s);
-            }
-            // For collections/arrays/maps/POJOs, serialize directly
-            return mapper.writeValueAsString(v);
-        } catch (Exception e) {
-            // Dự phòng: giá trị chuỗi
-            return String.valueOf(v);
-        }
-    }
-
-    private String normalizeDigitalCertificates(Object v) {
-        if (v == null) return null;
-        try {
-            JsonNode node;
-            if (v instanceof String s) {
-                if (s.isBlank()) return null;
-                node = mapper.readTree(s);
-            } else {
-                node = mapper.valueToTree(v);
-            }
-            if (node == null) return null;
-            if (node.isArray()) {
-                ArrayNode arr = (ArrayNode) node;
-                for (JsonNode item : arr) ensureSigRegMethodInt(item);
-                return mapper.writeValueAsString(arr);
-            } else if (node.isObject()) {
-                ensureSigRegMethodInt(node);
-                return mapper.writeValueAsString(node);
-            } else {
-                return mapper.writeValueAsString(node);
-            }
-        } catch (Exception e) {
-            // fallback to raw string
-            return String.valueOf(v);
-        }
-    }
-
-    private void ensureSigRegMethodInt(JsonNode node) {
-        if (node == null || !node.isObject()) return;
-        ObjectNode obj = (ObjectNode) node;
-        String[] keys = new String[]{"sigRegMethod","sig_reg_method","method"};
-        Integer value = null;
-        for (String k : keys) {
-            JsonNode v = obj.get(k);
-            if (v == null) continue;
-            if (v.isNumber()) { value = v.asInt(); break; }
-            if (v.isTextual()) {
-                String s = v.asText();
-                if (s.matches("^\\d+$")) { value = Integer.parseInt(s); break; }
-                String up = s.trim().toUpperCase(Locale.ROOT);
-                if (up.equals("ADD")) { value = 1; break; }
-                if (up.equals("EXTEND")) { value = 2; break; }
-                if (up.equals("STOP")) { value = 3; break; }
-            }
-        }
-        if (value == null) value = 1; // default ADD
-        // translate legacy 0 -> 3
-        if (value == 0) value = 3;
-        obj.put("sigRegMethod", value);
-        obj.remove(Arrays.asList("sig_reg_method","method"));
-    }
-
     @GetMapping(value = "/{id}/xml", produces = MediaType.APPLICATION_XML_VALUE)
     public ResponseEntity<String> getUnsignedXml(@PathVariable Long id) {
         Optional<RegisterInvoiceEntity> e = service.findById(id);
@@ -875,15 +781,6 @@ public class RegisterInvoiceController extends BaseController {
         } catch (Exception e) {
             return java.util.UUID.randomUUID().toString().replace("-", "");
         }
-    }
-
-    private String escapeXml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&apos;");
     }
 
     @GetMapping("/{id}/history")

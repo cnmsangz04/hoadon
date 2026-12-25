@@ -126,17 +126,6 @@ public class CompanyServiceImpl implements CompanyService {
         return prefix;
     }
 
-    private boolean isBcrypt(String v) {
-        if (v == null) return false;
-        if (v.length() == 60 && v.startsWith("$2")) return true;
-        return v.matches("^\\$2[aby]\\$\\d{2}\\$.*");
-    }
-
-    private String encodeIfNeeded(String rawOrHash) {
-        if (rawOrHash == null || rawOrHash.isBlank()) return rawOrHash;
-        return isBcrypt(rawOrHash) ? rawOrHash : passwordEncoder.encode(rawOrHash);
-    }
-
     @Override
     public Optional<CompanyEntity> findById(Long id) {
         return repo.findById(id);

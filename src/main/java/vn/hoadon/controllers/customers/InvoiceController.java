@@ -22,14 +22,12 @@ import vn.hoadon.entity.InvoiceEntity;
 import vn.hoadon.entity.RegisterInvoiceEntity;
 import vn.hoadon.entity.UserEntity;
 import vn.hoadon.entity.CompanyEntity;
-import vn.hoadon.entity.CompanyBankEntity;
 import vn.hoadon.entity.BuyInvoiceEntity;
 import vn.hoadon.entity.HashInvoiceEntity;
 import vn.hoadon.repositories.FormInvoiceRepository;
 import vn.hoadon.repositories.InvoiceRepository;
 import vn.hoadon.repositories.RegisterInvoiceRepository;
 import vn.hoadon.repositories.CompanyRepository;
-import vn.hoadon.repositories.CompanyBankRepository;
 import vn.hoadon.repositories.InvoiceNumberRepository;
 import vn.hoadon.repositories.SignatureVatRepository;
 import vn.hoadon.repositories.BuyInvoiceRepository;
@@ -73,7 +71,6 @@ public class InvoiceController extends BaseController {
     @Autowired private RegisterInvoiceRepository registerInvoiceRepository;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private CompanyRepository companyRepository;
-    @Autowired private CompanyBankRepository companyBankRepository;
     @Autowired private InvoiceNumberRepository invoiceNumberRepository;
     @Autowired private SignatureVatRepository signatureVatRepository;
     @Autowired private BuyInvoiceRepository buyInvoiceRepository;
@@ -710,8 +707,7 @@ public class InvoiceController extends BaseController {
         ResponseEntity<?> accessError = validatePublicInvoiceAccess(taxcode, company, MediaType.TEXT_PLAIN);
         if (accessError != null) return accessError;
 
-        CompanyBankEntity bank = resolveCompanyBank(company);
-        String xml = getInvoiceXmlByStatus(inv, form, company, bank);
+        String xml = getInvoiceXmlByStatus(inv, form);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentDisposition(ContentDisposition.attachment().filename("invoice-" + lookup + ".xml").build());
         return new ResponseEntity<>(xml, headers, HttpStatus.OK);
@@ -773,9 +769,7 @@ public class InvoiceController extends BaseController {
 
     private String buildInvoiceXmlContent(InvoiceEntity inv) {
         FormInvoiceEntity form = resolveInvoiceForm(inv);
-        CompanyEntity company = resolveInvoiceCompany(inv, form);
-        CompanyBankEntity bank = resolveCompanyBank(company);
-        return getInvoiceXmlByStatus(inv, form, company, bank);
+        return getInvoiceXmlByStatus(inv, form);
     }
 
     private byte[] buildInvoicePdfBytes(InvoiceEntity inv) {
@@ -1126,12 +1120,6 @@ public class InvoiceController extends BaseController {
         return companyRepository.findById(companyId).orElse(null);
     }
 
-    private CompanyBankEntity resolveCompanyBank(CompanyEntity company) {
-        if (company == null) return null;
-        java.util.List<CompanyBankEntity> banks = companyBankRepository.findByCompany(company);
-        return banks != null && !banks.isEmpty() ? banks.get(0) : null;
-    }
-
     private ResponseEntity<?> validatePublicInvoiceAccess(String sellerTaxcode, CompanyEntity company, MediaType errorContentType) {
         String expected = normalizeTaxcode(company != null ? company.getTaxcode() : null);
         if (expected.isBlank()) {
@@ -1388,7 +1376,7 @@ public class InvoiceController extends BaseController {
     }
     private String getString(Object o) { return o == null ? null : String.valueOf(o); }
 
-    private String getInvoiceXmlByStatus(InvoiceEntity inv, FormInvoiceEntity form, CompanyEntity company, CompanyBankEntity bank) {
+    private String getInvoiceXmlByStatus(InvoiceEntity inv, FormInvoiceEntity form) {
         return invoiceDocuments.xml(inv, form).content();
     }
 

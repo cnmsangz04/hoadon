@@ -351,28 +351,12 @@ export default {
     };
   },
 
-  computed: {
-    canSubmit() {
-      // Validate cơ bản
-      if (!this.invoiceForm.companyId || !this.invoiceForm.amount || this.invoiceForm.amount <= 0) {
-        return false;
-      }
-      
-      // Khi chỉnh sửa, amount phải >= amountUsed
-      if (this.invoiceForm.id && this.invoiceForm.amountUsed > 0) {
-        return this.invoiceForm.amount >= this.invoiceForm.amountUsed;
-      }
-      
-      return true;
-    }
-  },
-
   methods: {
     async loadData() {
       this.isBusy = true;
       try {
         const page = this.list.current_page - 1;
-        const res = await axios.post(
+        await axios.post(
           "/administrator/buy-invoice/list",
           this.filter,
           { params: { page, size: this.list.per_page } }

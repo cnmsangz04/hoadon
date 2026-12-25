@@ -377,7 +377,7 @@ export default {
         } else {
           const templateId = this.$route.query.templateId
           if (templateId) payload.templateId = templateId
-          const { data } = await axios.post('/form-invoices', payload, { successMessage: 'Đã tạo mẫu' })
+          await axios.post('/form-invoices', payload, { successMessage: 'Đã tạo mẫu' })
           this.$router.push({ name: 'CustomerFormInvoiceList' })
           return
         }

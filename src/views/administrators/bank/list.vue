@@ -272,7 +272,7 @@ export default {
 
 	  this.isSaving = true;
 	  try {
-	    const response = await axios.post('/administrator/bank/save', this.form);
+	    await axios.post('/administrator/bank/save', this.form);
 
 	    this.$bvToast.toast(this.form.id ? 'Cập nhật thành công' : 'Thêm mới thành công', { 
 	      variant: 'success', 

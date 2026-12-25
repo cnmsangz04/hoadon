@@ -33,7 +33,7 @@ public final class InvoiceXmlBuilder {
         form = InvoiceTemplateBindingService.frozenForm(inv, form);
         relatedForm = InvoiceTemplateBindingService.frozenForm(relatedInvoice, relatedForm);
         if (form != null && Integer.valueOf(6).equals(form.getCategory())) {
-            return buildStockIssue(inv, form, company, bank, relatedInvoice, relatedForm);
+            return buildStockIssue(inv, form, company, relatedInvoice, relatedForm);
         }
         String id = hasText(inv.getIdAttr())
                 ? inv.getIdAttr()
@@ -239,7 +239,7 @@ public final class InvoiceXmlBuilder {
         return sb.toString();
     }
 
-    private static String buildStockIssue(InvoiceEntity inv, FormInvoiceEntity form, CompanyEntity company, CompanyBankEntity bank,
+    private static String buildStockIssue(InvoiceEntity inv, FormInvoiceEntity form, CompanyEntity company,
                                           InvoiceEntity relatedInvoice, FormInvoiceEntity relatedForm) {
         Map<String, Object> info = parseJsonObject(inv.getOthers());
         Map<String, Object> customer = parseJsonObject(inv.getCustomer());
@@ -406,7 +406,6 @@ public final class InvoiceXmlBuilder {
         }
     }
     private static String trimZeros(Double v) { if (v == null) return ""; String s = String.valueOf(v); if (s.endsWith(".0")) s = s.substring(0, s.length()-2); return s; }
-    private static String trimZeros(Number v) { if (v == null) return ""; String s = String.valueOf(v); if (s.endsWith(".0")) s = s.substring(0, s.length()-2); return s; }
     private static String nullToEmpty(String s) { return s == null ? "" : s; }
     private static String invoiceTitle(InvoiceEntity invoice, FormInvoiceEntity form) {
         if (form != null && hasText(form.getName())) return form.getName().trim();
@@ -486,10 +485,6 @@ public final class InvoiceXmlBuilder {
             if (hasText(rate)) return rate;
         }
         return "";
-    }
-
-    private static String formatVatRate(Object rateObj) {
-        return formatVatRate(rateObj, null);
     }
 
     private static String formatVatRate(Object rateObj, Object otherRateObj) {
