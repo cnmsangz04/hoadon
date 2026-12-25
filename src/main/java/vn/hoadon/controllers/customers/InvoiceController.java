@@ -105,7 +105,6 @@ public class InvoiceController extends BaseController {
     ) {
     	permission("invoice-list");
     	
-        // Get companyId from authenticated user
         Long companyId = null;
         if (user != null && user.getCompanyId() != null) {
             companyId = user.getCompanyId();
@@ -142,7 +141,6 @@ public class InvoiceController extends BaseController {
         if (category == 6 && !validStockIssueType(stockIssueType)) {
             return ResponseEntity.badRequest().body(new ErrorDTO("Thiếu loại phiếu xuất kho"));
         }
-        // 1) Active form for the requested invoice category
         FormInvoiceEntity activeVatForm = category == 6
                 ? templateBindings.activeStockIssueForm(companyId, stockIssueType)
                 : templateBindings.activeForm(companyId, category);
@@ -156,13 +154,11 @@ public class InvoiceController extends BaseController {
         if (category == 6 && !Integer.valueOf(0).equals(activeVatForm.getType())) {
             return ResponseEntity.badRequest().body(new ErrorDTO("Mẫu phiếu xuất kho phải có form_invoices.type = 0 (không sử dụng thuế suất)"));
         }
-        // 2) Accepted register invoice (status=6), pick latest by effective_date (deterministic, limit 1)
         java.util.List<RegisterInvoiceEntity> acceptedList = registerInvoiceRepository.findLatestAccepted(companyId, org.springframework.data.domain.PageRequest.of(0, 1));
         RegisterInvoiceEntity latestAccepted = acceptedList != null && !acceptedList.isEmpty() ? acceptedList.get(0) : null;
         if (latestAccepted == null) {
             return ResponseEntity.badRequest().body(new ErrorDTO("Chưa có tờ khai được chấp nhận"));
         }
-        // 3) The accepted declaration must contain the requested invoice category.
         java.util.List<String> invoiceTypes = safeList(latestAccepted.getInvoiceTypes());
         String requiredType = category == 2 ? "HDBHang" : category == 6 ? "CTu" : "HDGTGT";
         if (!containsToken(invoiceTypes, requiredType)) {
@@ -170,7 +166,6 @@ public class InvoiceController extends BaseController {
                     ? "Tờ khai không đăng ký loại hóa đơn bán hàng"
                     : category == 6 ? "Tờ khai không đăng ký phiếu xuất kho" : "Tờ khai không đăng ký loại hóa đơn GTGT"));
         }
-        // 4) Check invoice_forms CMa/KCMa depending on haveCode (array of strings)
         java.util.List<String> invoiceForms = safeList(latestAccepted.getInvoiceForms());
         Integer haveCode = activeVatForm.getHaveCode();
         boolean requireCMa = haveCode != null && haveCode == 1;
@@ -178,7 +173,6 @@ public class InvoiceController extends BaseController {
         if (!okForm) {
             return ResponseEntity.badRequest().body(new ErrorDTO(requireCMa ? "Tờ khai không đăng ký hình thức Cấp mã" : "Tờ khai không đăng ký hình thức Không cấp mã"));
         }
-        // OK
         PrepareDTO dto = new PrepareDTO();
         dto.formId = activeVatForm.getId();
         dto.formName = activeVatForm.getName();
@@ -258,14 +252,12 @@ public class InvoiceController extends BaseController {
             return ResponseEntity.status(404).body(new ErrorDTO("Không tìm thấy hóa đơn"));
         }
         
-        // Check company ownership
         Long userCompanyId = user.getCompanyId();
         Long invoiceCompanyId = inv.getCompanyId() != null ? inv.getCompanyId().longValue() : null;
         if (invoiceCompanyId != null && !userCompanyId.equals(invoiceCompanyId)) {
             return ResponseEntity.status(403).body(new ErrorDTO("Không có quyền xóa hóa đơn của công ty khác"));
         }
         
-        // Check if invoice has a number (no > 0) - prevent deletion
         Integer no = inv.getNo();
         if (no != null && no > 0) {
             return ResponseEntity.status(400).body(new ErrorDTO("Không thể xóa hóa đơn đã có số"));
@@ -278,10 +270,8 @@ public class InvoiceController extends BaseController {
         }
         
         try {
-            // Delete invoice
             invoiceRepository.delete(inv);
             
-            // Log deletion to history
             try {
                 HistoryDto h = new HistoryDto();
                 h.setCompanyId(userCompanyId);
@@ -410,7 +400,6 @@ public class InvoiceController extends BaseController {
                 resp.put("category", form.getCategory());
             }
         }
-        // Parse JSON fields
         resp.put("customer", parseJson(inv.getCustomer()));
         resp.put("detail", parseJson(inv.getDetail()));
         resp.put("others", parseJson(inv.getOthers()));
@@ -614,7 +603,6 @@ public class InvoiceController extends BaseController {
     public static class ErrorDTO { public String message; public ErrorDTO(String m){ this.message = m; } }
     public static class PrepareDTO { public Long formId; public String formName; public String formCode; public String serial; public Integer haveCode; public Integer formType; public Integer category; public Integer stockIssueType; public Long registerId; public String registerEffectiveDate; public Long companyId; }
 
-    // Incoming request from Vue create form
     public static class CreateRequest {
         public Long formId;
         public Integer no;
@@ -960,7 +948,6 @@ public class InvoiceController extends BaseController {
             if (c.getStatus() != null && c.getStatus() == 1) { counter = c; break; }
         }
         if (counter == null && !counters.isEmpty()) {
-            // Pick the first as fallback
             counter = counters.get(0);
         }
         if (counter == null) {
@@ -1031,7 +1018,6 @@ public class InvoiceController extends BaseController {
             sig.setUpdatedAt(java.time.LocalDateTime.now());
             signatureVatRepository.save(sig);
         }
-        // Determine message code based on form.haveCode
         Integer messageType = 200; String description;
         FormInvoiceEntity form = null;
         try {
@@ -1042,7 +1028,6 @@ public class InvoiceController extends BaseController {
         if (have == null || have == 0) { messageType = 203; description = "Mã thông điệp 203"; }
         else { messageType = 200; description = "Mã thông điệp 200"; }
 
-        // Save initial history row for sending (type 200/203)
         HistoryDto h = new HistoryDto();
         h.setCompanyId(uCompany);
         h.setUserId(user.getId());
@@ -1250,7 +1235,6 @@ public class InvoiceController extends BaseController {
             String subject = "Thông báo phát hành hóa đơn số " + safeStr(inv.getNo()) + (formSerial != null && !formSerial.isEmpty() ? " (" + formSerial + ")" : "");
             String lookupCode = inv.getLookupCode() != null ? inv.getLookupCode() : String.valueOf(inv.getId());
 
-            // Fetch company info for template variables
             String companyName = "", hotline = "", comEmail = "", website = "", sellerTaxcode = "";
             try {
                 vn.hoadon.entity.CompanyEntity company = companyRepository.findById(uCompany).orElse(null);

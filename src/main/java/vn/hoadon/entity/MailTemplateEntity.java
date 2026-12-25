@@ -38,7 +38,6 @@ public class MailTemplateEntity {
     @JoinColumn(name = "company_id", nullable = false)
     private CompanyEntity company;
 
-    /* ===== Lifecycle ===== */
 
     @PrePersist
     protected void onCreate() {
@@ -51,7 +50,6 @@ public class MailTemplateEntity {
         this.updatedAt = LocalDateTime.now();
     }
 
-    /* ===== Getters and Setters ===== */
 
     public Integer getId() {
         return id;

@@ -33,10 +33,8 @@ public class VatRatesEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    // --- constructor ---
     public VatRatesEntity() {}
 
-    // --- getters & setters ---
     public Integer getId() {
         return id;
     }

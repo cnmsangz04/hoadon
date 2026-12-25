@@ -79,12 +79,10 @@ public class CompanyEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    // FK Tax Authority (managing authority under a city)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tax_authority_id")
     private TaxAuthorityEntity taxAuthority;
 
-    // FK Tax Authority City (parent_id = 0)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tax_authority_city_id")
     private TaxAuthorityEntity taxAuthorityCity;

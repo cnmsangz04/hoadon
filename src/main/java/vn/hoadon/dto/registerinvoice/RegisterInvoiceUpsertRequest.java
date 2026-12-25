@@ -110,7 +110,6 @@ public class RegisterInvoiceUpsertRequest {
     @JsonProperty("status")
     private Integer status;
 
-    // getters & setters
     public Integer getDeclarationType() { return declarationType; }
     public void setDeclarationType(Integer declarationType) { this.declarationType = declarationType; }
     public String getFormPattern() { return formPattern; }

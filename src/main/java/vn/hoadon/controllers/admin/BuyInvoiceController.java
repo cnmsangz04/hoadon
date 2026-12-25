@@ -89,8 +89,6 @@ public class BuyInvoiceController extends BaseController {
         permission("buy-invoice-save");
         UserEntity user = currentUser();
         
-        // For admin page: use companyId from DTO (selected from form)
-        // Admin can manage buy_invoice for any company
         Long companyId = dto.getCompanyId();
         
         if (companyId == null) {
@@ -109,7 +107,6 @@ public class BuyInvoiceController extends BaseController {
             before = snapshot(entity);
             changeType = "ADMIN_UPDATE";
             
-            // Validate: amount cannot be less than amountUsed
             Integer amountUsed = entity.getAmountUsed() != null ? entity.getAmountUsed() : 0;
             if (dto.getAmount() != null && dto.getAmount() < amountUsed) {
                 return ResponseEntity.badRequest()
@@ -119,9 +116,7 @@ public class BuyInvoiceController extends BaseController {
             // Chỉ cập nhật các trường người dùng được phép sửa
             entity.setAmount(dto.getAmount());
             entity.setStatus(dto.getStatus());
-            // Keep amountUsed unchanged
         } else {
-            // Creating new entity - CHECK IF COMPANY ALREADY HAS ONE
             // Quy tắc nghiệp vụ: mỗi công ty chỉ có một bản ghi buy_invoice
             java.util.List<BuyInvoiceEntity> existingInvoices = service.findAll((root, query, cb) -> 
                 cb.equal(root.get("companyId"), companyId)
@@ -158,18 +153,15 @@ public class BuyInvoiceController extends BaseController {
     @PostMapping("/delete")
     public ResponseEntity<?> delete(@RequestBody @Valid IdRequestDTO request) {
         permission("buy-invoice-delete");
-        // Check if buy_invoice exists
         BuyInvoiceEntity entity = service.findById(request.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bản ghi buy_invoice với id: " + request.getId()));
         
-        // Check if status = 1 (active)
         Integer status = entity.getStatus() != null ? entity.getStatus() : 0;
         if (status == 1) {
             return ResponseEntity.badRequest()
                     .body(java.util.Map.of("message", "Không thể xóa gói hóa đơn đang kích hoạt. Vui lòng ngưng kích hoạt trước khi xóa"));
         }
         
-        // Check if amount_used > 0
         Integer amountUsed = entity.getAmountUsed() != null ? entity.getAmountUsed() : 0;
         if (amountUsed > 0) {
             return ResponseEntity.badRequest()

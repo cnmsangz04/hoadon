@@ -32,7 +32,6 @@ public abstract class BaseController {
                 : null;
         if (principal == null || principal.getId() == null) return principal;
         
-        // Re-fetch to attach to session and initialize lazy proxies safely
         return userRepository.findById(principal.getId()).orElse(principal);
     }
 
@@ -44,7 +43,6 @@ public abstract class BaseController {
         }
     }
 
-    // Optional helper to query without throwing
     protected boolean hasPermission(String keys) {
         return permissionService.hasPermission(currentUser(), keys, false, true);
     }

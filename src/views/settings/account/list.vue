@@ -76,7 +76,6 @@
               </b-form>
             </div>
 
-            <!-- Email -->
             <div class="list-info">
               <div class="list-item" v-if="!showEmail">
                 <div>

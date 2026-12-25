@@ -75,7 +75,6 @@
           {{ item.name || item.user?.name || '—' }}
         </template>
 
-        <!-- Email -> users.email -->
         <template #cell(email)="{ item }">
           {{ item.email || item.user?.email || '—' }}
         </template>

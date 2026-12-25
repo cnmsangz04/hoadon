@@ -307,7 +307,6 @@ export default {
         }
         return 'Khác';
       }
-      // cat is likely an id (number/string)
       const name = this.categoryById[cat]?.name;
       return (name && String(name).trim()) ? name : 'Khác';
     },

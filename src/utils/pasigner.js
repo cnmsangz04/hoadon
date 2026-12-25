@@ -57,7 +57,6 @@ export function startSignaturePolling ({
         return
       }
     } catch (e) {
-      // Keep the signing session alive across short network interruptions.
     }
 
     attempts += 1

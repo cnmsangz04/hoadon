@@ -1,7 +1,6 @@
 <template>
   <div class="container-fluid py-3 email-template-form">
 
-    <!-- Title + actions -->
     <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <h4 class="mb-0 font-weight-bold">
         {{ isEdit ? 'Cập nhật mẫu email' : 'Tạo mẫu email mới' }}
@@ -132,7 +131,6 @@
           </b-form-group>
         </div>
 
-        <!-- Form Actions -->
         <div class="form-actions">
 	      <b-button size="sm" variant="secondary" @click="goBack">
 	        <i class="fas fa-arrow-left"></i>
@@ -335,7 +333,6 @@ export default {
   background: #eef3ff;
 }
 
-/* Form Sections */
 .template-form .form-section {
   background: #ffffff;
   border-radius: 12px;
@@ -366,7 +363,6 @@ export default {
   color: #2d3748;
 }
 
-/* Form Groups */
 .template-form .form-group {
   margin-bottom: 1rem;
 }
@@ -387,7 +383,6 @@ export default {
   color: #e53e3e;
 }
 
-/* Input Groups */
 .template-form .input-group-text {
   background: #f7fafc;
   border-right: none;
@@ -442,7 +437,6 @@ export default {
   margin-top: 0.375rem;
 }
 
-/* Custom Switch */
 .template-form .custom-switch {
   padding-left: 2.5rem;
 }
@@ -458,7 +452,6 @@ export default {
   border-color: #48bb78;
 }
 
-/* TinyMCE Editor */
 .template-form .tox-tinymce {
   border: 1px solid #e2e8f0 !important;
   border-radius: 0.375rem !important;
@@ -469,7 +462,6 @@ export default {
   box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1) !important;
 }
 
-/* Form Actions */
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -488,7 +480,6 @@ export default {
   transition: all 0.2s ease;
 }
 
-/* Match header button styles */
 .form-actions .btn-secondary {
   background-color: #6c757d;
   border-color: #6c757d;
@@ -511,7 +502,6 @@ export default {
   border-color: #0062cc;
 }
 
-/* Card Styling */
 .card {
   border: 1px solid #e9ecef;
 }
@@ -520,7 +510,6 @@ export default {
   padding: 1.5rem;
 }
 
-/* Responsive */
 @media (max-width: 768px) {
   .card-body {
     padding: 1rem;
@@ -552,7 +541,6 @@ export default {
   }
 }
 
-/* Animation */
 @keyframes slideDown {
   from {
     opacity: 0;

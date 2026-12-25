@@ -36,7 +36,6 @@ public class VatRatesController extends BaseController {
         return ((UserEntity) auth.getPrincipal()).getId();
     }
 
-    // Paginated list for administrators
     @PostMapping("/list")
     public Map<String, Object> list(
             @RequestBody(required = false) Map<String, Object> body,
@@ -135,7 +134,6 @@ public class VatRatesController extends BaseController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "TaxRate not found");
         }
 
-        // Toggle Integer status: 1 <-> 0
         Integer currentStatus = existing.getStatus();
         existing.setStatus(currentStatus != null && currentStatus == 1 ? 0 : 1);
         existing.setUpdatedAt(LocalDateTime.now());
@@ -143,7 +141,6 @@ public class VatRatesController extends BaseController {
         return vatRatesService.update(id, existing);
     }
 
-    // Reorder VAT rates by priority
     @PostMapping("/reorder")
     public void reorder(@RequestBody List<Integer> orderedIds) {
         permission("vat-rate-save");

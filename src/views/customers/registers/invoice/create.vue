@@ -874,25 +874,20 @@ export default {
     if (this.signaturePollCancel) this.signaturePollCancel()
   },
   watch: {
-    // Parent A toggled: apply to children
     sendToggleA(val) {
       const allA = [
         'NNTDBKKhan'
       ]
       if (val) {
-        // check all children
         this.frmData.send_methods_a = Array.from(new Set([...(this.frmData.send_methods_a||[]), ...allA]))
       } else {
-        // clear children
         this.frmData.send_methods_a = []
       }
     },
-    // Children A changed: reflect parent
     'frmData.send_methods_a'(val) {
       const hasAny = Array.isArray(val) && val.length > 0
       this.sendToggleA = hasAny
     },
-    // Parent B toggled: apply to children
     sendToggleB(val) {
       const allB = [
         'CDLTTDCQT',
@@ -905,16 +900,13 @@ export default {
         this.frmData.send_methods_b = []
       }
     },
-    // Children B changed: reflect parent
     'frmData.send_methods_b'(val) {
       const hasAny = Array.isArray(val) && val.length > 0
       this.sendToggleB = hasAny
     },
-    // C has no children; keep as-is, but ensure boolean
     sendToggleC(val) {
       this.sendToggleC = !!val
     },
-    // React to route param changes (create -> edit or vice versa) without full reload
     '$route.params.id'(id, oldId) {
       if (id && id !== oldId) {
         this.frmData.action = 'update'
@@ -1062,7 +1054,6 @@ export default {
     async loadPrefill() {
       try {
         const { data } = await axios.get('/register-invoices/prefill')
-        // Flexible mapping for company and legal representative
         const comp = data.company || {}
         const legal = data.legalRepresentative || data.legalRep || {}
         this.company.address = comp.address || data.contactAddress || ''
@@ -1077,7 +1068,6 @@ export default {
         this.legalRep.nationality_name = legal.nationality_name || legal.nationalityName || data.legalNationalityName || ''
         this.legalRep.date_of_birth = legal.date_of_birth || legal.dateOfBirth || data.legalDateOfBirth || null
         this.legalRep.gender = legal.gender != null ? legal.gender : (data.legalGender != null ? data.legalGender : null)
-        // Prefill authority name if available
         this.frmData.tax_authority_name = data.taxAuthorityName || ''
         if (!this.frmData.create_date) this.frmData.create_date = this.frmData.declaration_date
       } catch (e) {}
@@ -1211,7 +1201,6 @@ export default {
         // Xử lý mảng có thể chứa chuỗi hoặc object
         for (const item of raw) {
           if (typeof item === 'string' && item.trim()) {
-            // Parse malformed string like "{orgName=VNPT, serialNo=123, ...}"
             try {
               // Thử parse JSON trước
               const parsed = JSON.parse(item)
@@ -1475,7 +1464,6 @@ export default {
         if (!ok) return
         this.btnLoading = true
         await axios.post(`/register-invoices/${id}/send`, null, { successMessage: 'Đã gửi tờ khai lên Cơ quan thuế' })
-        // Refresh detail and start polling for async tax responses
         await this.loadDetail(id)
         this.pollTaxStatus(id)
       } catch (e) {
@@ -1493,7 +1481,6 @@ export default {
           tries++
           const { data } = await axios.get(`/register-invoices/${id}`)
           const status = Number(data?.status)
-          // Receive stage (102)
           if (!notifiedReceive && (status === 3 || status === 4)) {
             notifiedReceive = true
             if (status === 4) {
@@ -1502,7 +1489,6 @@ export default {
               toastWarning('Cơ quan thuế không tiếp nhận tờ khai', `register-receive-${id}`)
             }
           }
-          // Accept stage (103)
           if (!notifiedAccept && (status === 5 || status === 6)) {
             notifiedAccept = true
             if (status === 6) {

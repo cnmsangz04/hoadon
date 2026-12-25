@@ -9,7 +9,6 @@ public class DashboardStatsDTO {
     private Long salesIssuedThisYear;
     private Double salesValueThisYear;
 
-    // Getters and Setters
     public Integer getTotalInvoices() {
         return totalInvoices;
     }

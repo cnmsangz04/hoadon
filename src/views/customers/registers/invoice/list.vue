@@ -388,7 +388,6 @@ export default {
         // Ánh xạ danh sách item
         out.data = raw.data.map(this.mapItem)
         out.total = Number(raw.total || raw.data.length) || 0
-        // Pagination links
         out.current_page = Number(raw.current_page) || 1
         out.last_page = Math.ceil(out.total / out.per_page) || 1
         out.from = (out.current_page - 1) * out.per_page + 1
@@ -418,7 +417,6 @@ export default {
         if (this.filters.declarationType != null) {
           const want = Number(this.filters.declarationType)
           const filtered = (normalized.data || []).filter(item => Number((item.declaration_type ?? item.declarationType)) === want)
-          // Recompute simple page metrics based on filtered data
           normalized = {
             ...normalized,
             data: filtered,

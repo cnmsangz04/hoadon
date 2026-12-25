@@ -12,7 +12,6 @@ public class PermissionCreateDTO {
     private String description;
     private Byte status; // 0: hidden, 1: visible
 
-    // Explicit getters/setters to ensure availability even if Lombok is not processed
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

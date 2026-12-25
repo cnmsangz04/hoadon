@@ -23,18 +23,15 @@ public interface RegisterInvoiceRepository extends JpaRepository<RegisterInvoice
     List<RegisterInvoiceEntity> findByCompanyIdOrderByCreatedAtDesc(Long companyId);
     List<RegisterInvoiceEntity> findByUserIdOrderByCreatedAtDesc(Long userId);
 
-    // Pagination variants - sort is provided via Pageable parameter
     Page<RegisterInvoiceEntity> findByCompanyId(Long companyId, Pageable pageable);
     Page<RegisterInvoiceEntity> findByCompanyIdAndStatus(Long companyId, Integer status, Pageable pageable);
 
     Page<RegisterInvoiceEntity> findByUserId(Long userId, Pageable pageable);
     Page<RegisterInvoiceEntity> findByUserIdAndStatus(Long userId, Integer status, Pageable pageable);
 
-    // New: latest accepted by effectiveDate desc
     Page<RegisterInvoiceEntity> findByCompanyIdAndStatusOrderByEffectiveDateDesc(Long companyId, Integer status, Pageable pageable);
     RegisterInvoiceEntity findTopByCompanyIdAndStatusOrderByEffectiveDateDesc(Long companyId, Integer status);
 
-    // Deterministic latest accepted: order by effectiveDate DESC, createdAt DESC, use Pageable to limit
     @Query("SELECT r FROM RegisterInvoiceEntity r WHERE r.companyId = :companyId AND r.status = 6 ORDER BY CASE WHEN r.effectiveDate IS NULL THEN 1 ELSE 0 END, r.effectiveDate DESC, r.createdAt DESC")
     List<RegisterInvoiceEntity> findLatestAccepted(@Param("companyId") Long companyId, Pageable pageable);
 

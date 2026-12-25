@@ -89,12 +89,6 @@ public class BankController extends BaseController {
     public ResponseEntity<?> save(@RequestBody BankEntity bank) {
         permission("bank-save");
         try {
-			/*
-			 * if (bank.getId() == null &&
-			 * bankService.findByAbbreviation(bank.getAbbreviation()).isPresent()) { return
-			 * ResponseEntity.badRequest().body("Mã ngân hàng này đã tồn tại!"); }
-			 */
-            
             BankEntity savedBank = bankService.saveOrUpdate(bank);
             return ResponseEntity.ok(savedBank);
         } catch (Exception e) {

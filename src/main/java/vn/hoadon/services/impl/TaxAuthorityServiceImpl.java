@@ -45,7 +45,6 @@ public class TaxAuthorityServiceImpl implements TaxAuthorityService {
         return taxRepo.findByCode(code);
     }
 
-    // --- SEARCH & CRUD ---
 
     @Override
     @Transactional(readOnly = true)
@@ -117,9 +116,7 @@ public class TaxAuthorityServiceImpl implements TaxAuthorityService {
         taxRepo.deleteById(id);
     }
 
-    // ==========================================
     // KHU VỰC MAPPING DỮ LIỆU (QUAN TRỌNG)
-    // ==========================================
 
     private TaxAuthorityResponse mapToResponse(TaxAuthorityEntity entity) {
         TaxAuthorityResponse dto = new TaxAuthorityResponse();

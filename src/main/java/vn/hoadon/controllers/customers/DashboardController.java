@@ -33,7 +33,6 @@ public class DashboardController extends BaseController {
         Long companyId = user.getCompanyId();
         DashboardStatsDTO stats = new DashboardStatsDTO();
 
-        // 1. Get buy_invoice data for company
         Optional<BuyInvoiceEntity> buyInvoiceOpt = buyInvoiceRepository
                 .findFirstByCompanyIdAndStatusOrderByIdDesc(companyId, 1);
 
@@ -51,12 +50,9 @@ public class DashboardController extends BaseController {
             stats.setRemainingInvoices(0);
         }
 
-        // 2. Get issued invoices this year (status 3, 4, 5)
-        // Get current year's start and end dates
         LocalDate startOfYear = LocalDate.of(LocalDate.now().getYear(), 1, 1);
         LocalDate endOfYear = LocalDate.of(LocalDate.now().getYear(), 12, 31);
 
-        // Count invoices with status 3, 4, 5 in current year
         Long issuedCount = invoiceRepository.countByCompanyIdAndStatusInAndDateExportBetween(
                 companyId,
                 java.util.Arrays.asList((short) 3, (short) 4, (short) 5),
@@ -65,7 +61,6 @@ public class DashboardController extends BaseController {
         );
         stats.setIssuedThisYear(issuedCount != null ? issuedCount : 0L);
 
-        // 3. Get total value of issued invoices this year
         Double totalValue = invoiceRepository.sumAmountByCompanyIdAndStatusInAndDateExportBetween(
                 companyId,
                 java.util.Arrays.asList((short) 3, (short) 4, (short) 5),

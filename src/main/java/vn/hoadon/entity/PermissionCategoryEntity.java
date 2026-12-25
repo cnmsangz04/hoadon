@@ -16,7 +16,6 @@ public class PermissionCategoryEntity {
     @Column(name = "sothutu")
     private Integer orderIndex = 0;
 
-    // 0: hidden, 1: visible
     @Column(name = "status")
     private Byte status = 1;
 

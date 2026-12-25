@@ -44,7 +44,6 @@ public class MailServerEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    // Getters & setters
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
 

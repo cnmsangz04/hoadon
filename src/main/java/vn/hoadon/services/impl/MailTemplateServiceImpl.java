@@ -25,7 +25,6 @@ public class MailTemplateServiceImpl implements MailTemplateService {
         this.companyRepository = companyRepository;
     }
 
-    /* ================= GET BY COMPANY ================= */
     public List<MailTemplateDto> getByCompanyId(Integer companyId) {
 
         return mailTemplateRepository.findByCompany_Id(companyId)
@@ -39,7 +38,6 @@ public class MailTemplateServiceImpl implements MailTemplateService {
         return toDto(mailTemplateRepository.getById(id));
     }
 
-    /* ================= CREATE ================= */
     public MailTemplateDto create(MailTemplateDto dto) {
 
         CompanyEntity company = companyRepository.findById(dto.getCompanyId())
@@ -57,7 +55,6 @@ public class MailTemplateServiceImpl implements MailTemplateService {
         return toDto(entity);
     }
 
-    /* ================= UPDATE ================= */
     public MailTemplateDto update(Integer id, MailTemplateDto dto) {
 
         MailTemplateEntity entity = mailTemplateRepository.findById(id)
@@ -72,12 +69,10 @@ public class MailTemplateServiceImpl implements MailTemplateService {
         return toDto(entity);
     }
 
-    /* ================= DELETE ================= */
     public void delete(Integer id) {
         mailTemplateRepository.deleteById(id);
     }
 
-    /* ================= MAPPER ================= */
     private MailTemplateDto toDto(MailTemplateEntity entity) {
 
         MailTemplateDto dto = new MailTemplateDto();

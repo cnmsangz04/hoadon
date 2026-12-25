@@ -141,7 +141,6 @@ public class CustomerController extends BaseController {
 
 		CustomerFilterDTO filterDTO = new CustomerFilterDTO();
 		filterDTO.setCompanyId(user.getCompanyId());
-		// Avoid calling setCode since DTO may not have this method; fetch a small page then filter
 		Pageable pageable = PageRequest.of(0, 200, Sort.by(Sort.Order.asc("code")));
 		Page<CustomersEntity> page = customerService.list(filterDTO, pageable);
 		if (page.hasContent()) {

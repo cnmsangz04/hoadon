@@ -222,7 +222,6 @@ public class ReportController extends BaseController {
             for (InvoiceEntity inv : pageData.getContent()) {
                 Row row = sheet.createRow(rowIdx++);
 
-                // Parse customer JSON
                 CustomerInfo cust = extractCustomer(inv.getCustomer());
 
                 int col = 0;

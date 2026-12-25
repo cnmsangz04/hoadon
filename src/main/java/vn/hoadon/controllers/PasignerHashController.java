@@ -24,9 +24,6 @@ public class PasignerHashController {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     static {
-        // Laravel's json_encode escapes non-ASCII characters by default. Keep the
-        // P.A Signer response ASCII-safe as well because older signer versions
-        // otherwise decode UTF-8 response bytes as ISO-8859-1/Windows-1252.
         JSON.getFactory().configure(JsonGenerator.Feature.ESCAPE_NON_ASCII, true);
     }
 

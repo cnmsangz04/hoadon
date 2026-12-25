@@ -10,7 +10,6 @@ public class TaxAuthorityRequest {
     private Long parentId;       // Giao diện gửi lên ID cha (nếu có)
     private Integer status;
 
-    // Explicit getters/setters to avoid Lombok issues during compilation
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }
 

@@ -45,7 +45,6 @@ public class BuyInvoiceServiceImpl implements BuyInvoiceService {
         Page<BuyInvoiceEntity> page = repository.findAll(spec, pageable);
         List<BuyInvoiceEntity> entities = page.getContent();
 
-        // Collect company IDs
         Set<Long> ids = entities.stream()
                 .map(BuyInvoiceEntity::getCompanyId)
                 .filter(Objects::nonNull)
@@ -53,7 +52,6 @@ public class BuyInvoiceServiceImpl implements BuyInvoiceService {
 
         Map<Long, String> nameById = new HashMap<>();
         if (!ids.isEmpty()) {
-            // Bulk load companies
             List<CompanyEntity> companies = companyRepository.findAllById(ids);
             for (CompanyEntity c : companies) {
                 nameById.put(c.getId(), Optional.ofNullable(c.getName()).orElse("#" + c.getId()));
@@ -90,10 +88,7 @@ public class BuyInvoiceServiceImpl implements BuyInvoiceService {
         }
         entity.setUpdatedAt(java.time.LocalDateTime.now());
         
-        // Business rule: Only one active (status = 1) buy-invoice per company
-        // If this invoice is being activated, deactivate all others for same company
         if (entity.getStatus() != null && entity.getStatus() == 1 && entity.getCompanyId() != null) {
-            // Find all active invoices for this company (excluding current one if updating)
             List<BuyInvoiceEntity> activeInvoices = repository.findAll((root, query, cb) -> {
                 var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
                 predicates.add(cb.equal(root.get("companyId"), entity.getCompanyId()));
@@ -104,7 +99,6 @@ public class BuyInvoiceServiceImpl implements BuyInvoiceService {
                 return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
             });
             
-            // Deactivate all found active invoices
             for (BuyInvoiceEntity active : activeInvoices) {
                 active.setStatus(0);
                 active.setUpdatedAt(java.time.LocalDateTime.now());

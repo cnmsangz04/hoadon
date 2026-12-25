@@ -64,7 +64,6 @@ public class HistoryServiceImpl implements HistoryService {
         List<HistoryEntity> filtered = historyRepository
                 .findByCompanyIdAndTableNameAndTableIdAndStatusOrderByCreatedAtDescIdDesc(
                         companyId, "register_invoices", registerInvoiceId, 1);
-        // Collect userIds and fetch usernames
         Map<Long, String> userMap = userRepository.findAllById(
                 filtered.stream().map(HistoryEntity::getUserId).filter(id -> id != null && id > 0).collect(Collectors.toSet())
         ).stream().collect(Collectors.toMap(UserEntity::getId, u -> u.getUsername() != null ? u.getUsername() : ""));
@@ -84,7 +83,6 @@ public class HistoryServiceImpl implements HistoryService {
             dto.setXmlData(h.getXmlData());
             dto.setCreatedAt(h.getCreatedAt());
             dto.setUpdatedAt(h.getUpdatedAt());
-            // Enrich username
             try { dto.setUsername(userMap.getOrDefault(h.getUserId(), null)); } catch (Exception ignored) {}
             return dto;
         }).collect(Collectors.toList());
@@ -110,7 +108,6 @@ public class HistoryServiceImpl implements HistoryService {
             if (cb == null) return -1;
             return cb.compareTo(ca);
         });
-        // Collect userIds and fetch usernames
         Map<Long, String> userMap = userRepository.findAllById(
                 filtered.stream().map(HistoryEntity::getUserId).filter(id -> id != null && id > 0).collect(Collectors.toSet())
         ).stream().collect(Collectors.toMap(UserEntity::getId, u -> u.getUsername() != null ? u.getUsername() : ""));
@@ -130,7 +127,6 @@ public class HistoryServiceImpl implements HistoryService {
             dto.setXmlData(h.getXmlData());
             dto.setCreatedAt(h.getCreatedAt());
             dto.setUpdatedAt(h.getUpdatedAt());
-            // Enrich username
             try { dto.setUsername(userMap.getOrDefault(h.getUserId(), null)); } catch (Exception ignored) {}
             return dto;
         }).collect(Collectors.toList());

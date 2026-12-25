@@ -31,7 +31,6 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
-// JSON
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -50,7 +49,6 @@ public class RegisterInvoiceController extends BaseController {
     private final PatvanTransmissionService patvanTransmissionService;
     private final RegisterInvoiceDocumentService documentService;
     @Autowired private HashInvoiceRepository hashInvoiceRepository;
-    // Replace repository with service per 3-layer architecture
     @Autowired(required = false)
     private HistoryService historyService;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -97,7 +95,6 @@ public class RegisterInvoiceController extends BaseController {
         return ResponseEntity.ok(service.findByCompany(user.getCompanyId()));
     }
 
-    // Prefill data for create.vue - auto-detect companyId from authenticated user
     @GetMapping("/prefill")
     public ResponseEntity<Map<String, Object>> prefill(
             @RequestParam(required = false) Integer declarationType,
@@ -110,7 +107,6 @@ public class RegisterInvoiceController extends BaseController {
         if (dtoOpt.isEmpty()) return ResponseEntity.notFound().build();
         RegisterInvoicePrefillDto dto = dtoOpt.get();
         Map<String, Object> res = new HashMap<>();
-        // Flat fields (backward-compatible)
         res.put("declarationType", dto.getDeclarationType());
         res.put("effectiveDate", dto.getEffectiveDate());
         res.put("companyName", dto.getCompanyName());
@@ -126,7 +122,6 @@ public class RegisterInvoiceController extends BaseController {
         res.put("legalNationalityName", dto.getLegalNationalityName());
         res.put("legalDateOfBirth", dto.getLegalDateOfBirth());
         res.put("legalGender", dto.getLegalGender());
-        // Nested company and legal representative info
         Map<String, Object> company = new HashMap<>();
         company.put("name", dto.getCompanyName());
         company.put("email", dto.getContactEmail());
@@ -165,7 +160,6 @@ public class RegisterInvoiceController extends BaseController {
         entity.setCreatePlace(req.getCreatePlace());
         // Ngừng lấy effectiveDate từ request; ban đầu để null
         entity.setEffectiveDate(null);
-        // List fields
         entity.setInvoiceForms(toStringList(req.getInvoiceForms()));
         entity.setInvoiceTypes(toStringList(req.getInvoiceTypes()));
         entity.setTransferMethods(toStringList(req.getTransferMethods()));
@@ -206,11 +200,8 @@ public class RegisterInvoiceController extends BaseController {
         patch.setDeclarationType(req.getDeclarationType() != null ? req.getDeclarationType() : existing.getDeclarationType());
         patch.setFormPattern(req.getFormPattern() != null ? req.getFormPattern() : existing.getFormPattern());
         patch.setDeclarationDate(parseDate(req.getDeclarationDate(), existing.getDeclarationDate()));
-        // company_name, tax_code derived; ignore request values
         patch.setCreatePlace(req.getCreatePlace() != null ? req.getCreatePlace() : existing.getCreatePlace());
-        // Ignore effectiveDate from request; preserve existing until status logic sets it
         patch.setEffectiveDate(existing.getEffectiveDate());
-        // List fields
         patch.setInvoiceForms(req.getInvoiceForms() != null ? toStringList(req.getInvoiceForms()) : existing.getInvoiceForms());
         patch.setInvoiceTypes(req.getInvoiceTypes() != null ? toStringList(req.getInvoiceTypes()) : existing.getInvoiceTypes());
         patch.setTransferMethods(req.getTransferMethods() != null ? toStringList(req.getTransferMethods()) : existing.getTransferMethods());
@@ -237,7 +228,6 @@ public class RegisterInvoiceController extends BaseController {
         Optional<RegisterInvoiceEntity> opt = service.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         RegisterInvoiceEntity entity = opt.get();
-        // permission: non-root must match company
         Integer role = user.getRole();
         boolean isRoot = role != null && role == 0;
         if (!isRoot) {
@@ -245,7 +235,6 @@ public class RegisterInvoiceController extends BaseController {
                 return ResponseEntity.status(403).build();
             }
         }
-        // Must be signed before sending
         if (entity.getSignedXml() == null || entity.getSignedXml().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
@@ -258,13 +247,10 @@ public class RegisterInvoiceController extends BaseController {
             log.error("Send register invoice {} to PATVAN UAT failed: {}", id, e.getMessage(), e);
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
-        // 1) Insert history row
         insertHistoryRow(entity.getCompanyId(), user.getId(), "register_invoices", entity.getId(),
                 "Gửi Đăng ký/Thay đổi thông tin sử dụng hóa đơn điện tử", "Mã thông điệp 100", 1, 1, 100, entity.getSignedXml());
         // 2. Cập nhật status = 2 (Đã ký) theo yêu cầu khi gửi thành công
-        // Preserve all existing fields to avoid accidental data loss if update is a full overwrite
         RegisterInvoiceEntity patch = cloneEntityPreserveAll(entity);
-        // Mutating fields only
         patch.setCode(patvanResult.maThongdiep());
         patch.setStatus(2);
         patch.setResponseReceiveFile(null);
@@ -304,7 +290,6 @@ public class RegisterInvoiceController extends BaseController {
     private RegisterInvoiceEntity cloneEntityPreserveAll(RegisterInvoiceEntity src) {
         if (src == null) return new RegisterInvoiceEntity();
         RegisterInvoiceEntity e = new RegisterInvoiceEntity();
-        // Identity and required fields
         e.setCompanyId(src.getCompanyId());
         e.setUserId(src.getUserId());
         e.setDeclarationCode(src.getDeclarationCode());
@@ -315,7 +300,6 @@ public class RegisterInvoiceController extends BaseController {
         e.setDeclarationDate(src.getDeclarationDate());
         e.setCreatePlace(src.getCreatePlace());
         e.setEffectiveDate(src.getEffectiveDate());
-        // JSON/text fields
         e.setInvoiceForms(src.getInvoiceForms());
         e.setInvoiceTypes(src.getInvoiceTypes());
         e.setTransferMethods(src.getTransferMethods());
@@ -327,14 +311,11 @@ public class RegisterInvoiceController extends BaseController {
         e.setDependentUnits(src.getDependentUnits());
         e.setAuthorizedLookupUnits(src.getAuthorizedLookupUnits());
         e.setIntegratedDocuments(src.getIntegratedDocuments());
-        // Signing and responses
         e.setSignedXml(src.getSignedXml());
         e.setSignatureInfo(src.getSignatureInfo());
-        // Preserve signature date
         try { e.setSignDate(src.getSignDate()); } catch (NoSuchMethodError | Exception ignored) {}
         e.setResponseReceiveFile(src.getResponseReceiveFile());
         e.setResponseAcceptFile(src.getResponseAcceptFile());
-        // Status and any other fields
         e.setStatus(src.getStatus());
         return e;
     }
@@ -355,7 +336,6 @@ public class RegisterInvoiceController extends BaseController {
         Long actorCompanyId = user != null ? user.getCompanyId() : null;
         companyId = actorCompanyId;
 
-        // Spring pages are 0-based; apply default sort desc by createdAt
         Pageable pageable = PageRequest.of(Math.max(0, page - 1), size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<RegisterInvoiceEntity> p;
 
@@ -374,14 +354,12 @@ public class RegisterInvoiceController extends BaseController {
             return empty;
         }
 
-        // Company-scoped filters
         if (status != null) {
             p = service.pageByCompanyAndStatus(companyId, status, pageable);
         } else {
             p = service.pageByCompany(companyId, pageable);
         }
 
-        // Optional keyword filter by company name/tax code via companies table (within current page)
         if (keyword != null && !keyword.isBlank()) {
             Set<Long> ids = p.getContent().stream().map(RegisterInvoiceEntity::getCompanyId).collect(Collectors.toSet());
             Map<Long, CompanyEntity> map = new HashMap<>();
@@ -405,7 +383,6 @@ public class RegisterInvoiceController extends BaseController {
             p = new org.springframework.data.domain.PageImpl<>(filtered, pageable, filtered.size());
         }
 
-        // Optional filter by declarationType in company branch
         if (declarationType != null) {
             List<RegisterInvoiceEntity> filteredByDecl = p.getContent().stream()
                     .filter(e -> declarationType.equals(e.getDeclarationType()))
@@ -413,7 +390,6 @@ public class RegisterInvoiceController extends BaseController {
             p = new org.springframework.data.domain.PageImpl<>(filteredByDecl, pageable, filteredByDecl.size());
         }
 
-        // Optional date range filter on declarationDate; support single-bound filters
         try {
             java.time.LocalDate from = (dateFrom != null && !dateFrom.isBlank()) ? java.time.LocalDate.parse(dateFrom) : null;
             java.time.LocalDate to = (dateTo != null && !dateTo.isBlank()) ? java.time.LocalDate.parse(dateTo) : null;
@@ -428,7 +404,6 @@ public class RegisterInvoiceController extends BaseController {
                             if (from == null && to != null) {
                                 return d.equals(to);
                             }
-                            // Both bounds provided: inclusive range
                             boolean geFrom = !d.isBefore(from);
                             boolean leTo = !d.isAfter(to);
                             return geFrom && leTo;
@@ -463,7 +438,6 @@ public class RegisterInvoiceController extends BaseController {
         return res;
     }
 
-    // --- Helpers for flexible JSON binding ---
     private LocalDate parseDate(String v, LocalDate def) {
         if (v == null || v.isBlank()) return def;
         try { return LocalDate.parse(v); } catch (Exception e) { return def; }
@@ -558,7 +532,6 @@ public class RegisterInvoiceController extends BaseController {
         Long actorCompanyId = user != null ? user.getCompanyId() : null;
         companyId = actorCompanyId;
 
-        // Spring pages are 0-based; apply default sort desc by createdAt
         Pageable pageable = PageRequest.of(Math.max(0, page - 1), size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<RegisterInvoiceEntity> p;
 
@@ -577,14 +550,12 @@ public class RegisterInvoiceController extends BaseController {
             return empty;
         }
 
-        // Company-scoped filters
         if (status != null) {
             p = service.pageByCompanyAndStatus(companyId, status, pageable);
         } else {
             p = service.pageByCompany(companyId, pageable);
         }
 
-        // Optional keyword filter by company name/tax code via companies table (within current page)
         if (keyword != null && !keyword.isBlank()) {
             Set<Long> ids = p.getContent().stream().map(RegisterInvoiceEntity::getCompanyId).collect(Collectors.toSet());
             Map<Long, CompanyEntity> map = new HashMap<>();
@@ -605,7 +576,6 @@ public class RegisterInvoiceController extends BaseController {
             p = new org.springframework.data.domain.PageImpl<>(filtered, pageable, filtered.size());
         }
 
-        // Optional filter by declarationType in company branch
         if (declarationType != null) {
             List<RegisterInvoiceEntity> filteredByDecl = p.getContent().stream()
                     .filter(e -> declarationType.equals(e.getDeclarationType()))
@@ -613,7 +583,6 @@ public class RegisterInvoiceController extends BaseController {
             p = new org.springframework.data.domain.PageImpl<>(filteredByDecl, pageable, filteredByDecl.size());
         }
 
-        // Optional date range filter on declarationDate; support single-bound filters
         try {
             java.time.LocalDate from = (dateFrom != null && !dateFrom.isBlank()) ? java.time.LocalDate.parse(dateFrom) : null;
             java.time.LocalDate to = (dateTo != null && !dateTo.isBlank()) ? java.time.LocalDate.parse(dateTo) : null;
@@ -628,7 +597,6 @@ public class RegisterInvoiceController extends BaseController {
                             if (from == null && to != null) {
                                 return d.equals(to);
                             }
-                            // Both bounds provided: inclusive range
                             boolean geFrom = !d.isBefore(from);
                             boolean leTo = !d.isAfter(to);
                             return geFrom && leTo;
@@ -704,7 +672,6 @@ public class RegisterInvoiceController extends BaseController {
         Optional<RegisterInvoiceEntity> opt = service.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         RegisterInvoiceEntity e = opt.get();
-        // Allow delete only within company scope (or root)
         Integer role = user.getRole();
         boolean isRoot = role != null && role == 0;
         if (!isRoot && !user.getCompanyId().equals(e.getCompanyId())) {

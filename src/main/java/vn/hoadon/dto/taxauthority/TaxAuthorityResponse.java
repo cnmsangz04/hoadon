@@ -15,7 +15,6 @@ public class TaxAuthorityResponse {
     private Integer status;
     private LocalDateTime createdAt;
 
-    // Explicit getters/setters to avoid Lombok issues during compilation
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

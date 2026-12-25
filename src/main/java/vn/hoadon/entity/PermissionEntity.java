@@ -27,7 +27,6 @@ public class PermissionEntity {
     @Column(name = "description", columnDefinition = "NVARCHAR(255)")
     private String description;
 
-    // 0: hidden, 1: visible
     @Column(name = "status")
     private Byte status = 1;
 

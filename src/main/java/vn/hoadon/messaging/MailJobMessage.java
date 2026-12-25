@@ -43,7 +43,6 @@ public class MailJobMessage implements Serializable {
         this.variables = variables;
     }
 
-    // Getter / setter
     public String getTemplateKey() { return templateKey; }
     public void setTemplateKey(String k) { this.templateKey = k; }
 

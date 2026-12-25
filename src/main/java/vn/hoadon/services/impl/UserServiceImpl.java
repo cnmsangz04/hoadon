@@ -35,7 +35,6 @@ public class UserServiceImpl implements UserService {
     @PostConstruct
     public void initUploadDir() {
         try {
-            // Ensure base uploads dir exists
             UploadPath.baseDir();
         } catch (IOException e) {
             throw new RuntimeException("Cannot create upload directory", e);
@@ -97,7 +96,6 @@ public class UserServiceImpl implements UserService {
     public UserDto updateCurrentUser(UserDto update) {
         UserEntity e = getCurrentUserEntity();
 
-        // Block username editing: always enforce rule
         String expect = expectedUsername(e.getId());
         if (expect != null && !expect.equals(e.getUsername())) {
             e.setUsername(expect);
@@ -107,10 +105,8 @@ public class UserServiceImpl implements UserService {
             e.setName(update.getName());
         }
         if (update.getEmail() != null) {
-            // normalize for comparison
             String newEmail = update.getEmail().trim();
             if (!newEmail.isEmpty()) {
-                // remove duplicate email check to allow non-unique emails
                 e.setEmail(newEmail);
             } else {
                 e.setEmail(null);

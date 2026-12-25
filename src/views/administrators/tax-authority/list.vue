@@ -189,7 +189,6 @@ export default {
             },
             pageSizes: [10, 20, 50, 100],
 
-            // Filter state
             filter: {
                 keyword: "",
                 parentId: null,
@@ -201,7 +200,6 @@ export default {
             ],
             parentOptions: [], // Dữ liệu thô danh sách cha
 
-            // Table Config
             fields: [
                 { key: "index", label: "#", thStyle: { width: "50px" }, class: "text-center" },
                 { key: "name", label: "Thông tin CQT" },
@@ -246,7 +244,6 @@ export default {
         this.loadData();
     },
     methods: {
-        // --- LOAD DATA ---
         async loadData() {
             this.isBusy = true;
             try {
@@ -305,7 +302,6 @@ export default {
             }
         },
 
-        // --- EVENTS ---
         onFilter() {
             this.list.current_page = 1;
             this.loadData();
@@ -330,13 +326,11 @@ export default {
             this.loadData();
         },
 
-        // --- CRUD ACTIONS ---
         async openModal(item) {
             this.loadParents(); // Refresh lại dropdown cha
             this.errors = {};
 
             if (item) {
-                // Edit Mode
                 this.form.id = item.id;
                 this.$refs.modalForm.show();
                 this.fetchingDetail = true;
@@ -359,7 +353,6 @@ export default {
                     this.fetchingDetail = false;
                 }
             } else {
-                // Create Mode
                 this.form = {
                     id: null,
                     code: "",
