@@ -23,7 +23,7 @@ public class TaxCodeLookupController extends BaseController {
 
     @GetMapping("/{taxCode}")
     public ResponseEntity<?> lookup(@PathVariable String taxCode) {
-        permission("invoice-save");
+        permission("invoice-save|category-customer-save");
         try {
             return ResponseEntity.ok(taxCodeLookupService.lookup(taxCode));
         } catch (TaxCodeLookupService.LookupException ex) {

@@ -112,16 +112,6 @@
         >
             <b-form>
                 <b-row>
-                    <b-col md="12" class="mb-2">
-                        <b-form-group label="Công ty của bạn" label-class="font-weight-bold">
-                            <b-form-input
-                                :value="currentCompanyName || 'Đang tải thông tin...'"
-                                readonly
-                                class="font-weight-bold"
-                            />
-                        </b-form-group>
-                    </b-col>
-
                     <b-col md="6">
                         <b-form-group label="Mã khách hàng" :state="state('code')">
                             <b-form-input v-model.trim="form.code" placeholder="KH001" :state="state('code')" />
@@ -130,7 +120,26 @@
                     </b-col>
                     <b-col md="6">
                         <b-form-group label="Mã số thuế" :state="state('taxCode')">
-                            <b-form-input v-model.trim="form.taxCode" placeholder="Nhập MST khách hàng" :state="state('taxCode')" />
+                            <b-input-group>
+                                <b-form-input
+                                    v-model.trim="form.taxCode"
+                                    placeholder="Nhập MST khách hàng"
+                                    :state="state('taxCode')"
+                                    :disabled="lookingUpTaxCode"
+                                    @keyup.enter="lookupTaxCode"
+                                />
+                                <b-input-group-append>
+                                    <b-button
+                                        variant="outline-primary"
+                                        :disabled="lookingUpTaxCode || !String(form.taxCode || '').trim()"
+                                        title="Tra cứu thông tin người nộp thuế"
+                                        @click="lookupTaxCode"
+                                    >
+                                        <b-spinner v-if="lookingUpTaxCode" small />
+                                        <template v-else><i class="fas fa-search mr-1"></i>Tra cứu</template>
+                                    </b-button>
+                                </b-input-group-append>
+                            </b-input-group>
                             <b-form-invalid-feedback :state="state('taxCode')">{{ errors.taxCode }}</b-form-invalid-feedback>
                         </b-form-group>
                     </b-col>
@@ -211,6 +220,7 @@ export default {
         return {
             isBusy: false,
             isSaving: false,
+            lookingUpTaxCode: false,
             currentCompanyName: "",
             list: {
                 data: [],
@@ -344,6 +354,38 @@ export default {
                 if (!this.errors[key]) delete this.errors[key];
             });
             return !hasErrors(this.errors);
+        },
+        async lookupTaxCode() {
+            let taxCode = String(this.form.taxCode || "").replace(/\s+/g, "");
+            if (/^\d{13}$/.test(taxCode)) taxCode = `${taxCode.slice(0, 10)}-${taxCode.slice(10)}`;
+            if (!/^(?:\d{10}(?:-\d{3})?|\d{12})$/.test(taxCode)) {
+                this.$toastr && this.$toastr.error(
+                    "Mã số thuế phải gồm 10 số, 10 số-3 số chi nhánh hoặc 12 số",
+                    "Tra cứu mã số thuế"
+                );
+                return;
+            }
+
+            this.lookingUpTaxCode = true;
+            try {
+                const { data } = await axios.get(`/tax-code-lookup/${encodeURIComponent(taxCode)}`, {
+                    meta: { suppressGlobalErrorToast: true },
+                });
+                this.form.taxCode = data.taxCode || taxCode;
+                this.form.companyName = data.name || this.form.companyName;
+                this.form.address = data.address || this.form.address;
+                delete this.errors.taxCode;
+                const status = data.status ? ` - ${data.status}` : "";
+                this.$toastr && this.$toastr.success(
+                    `Đã lấy thông tin: ${data.name}${status}`,
+                    "Tra cứu mã số thuế"
+                );
+            } catch (e) {
+                const message = e?.response?.data?.message || "Không tra cứu được mã số thuế lúc này";
+                this.$toastr && this.$toastr.error(message, "Tra cứu mã số thuế");
+            } finally {
+                this.lookingUpTaxCode = false;
+            }
         },
         hasCustomerNameInfo() {
             return [this.form.companyName, this.form.buyerName].some((value) => String(value || "").trim());
