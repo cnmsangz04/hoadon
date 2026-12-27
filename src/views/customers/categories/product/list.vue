@@ -84,12 +84,6 @@
                     }}</span>
                 </template>
 
-                <template #cell(company)>
-                    <div class="font-weight-bold text-dark">
-                        {{ currentCompanyName || "---" }}
-                    </div>
-                </template>
-
                 <template #cell(price)="data">
                     <span class="text-danger font-weight-bold">{{
                         formatMoney(data.item.price)
@@ -105,6 +99,10 @@
                                 : data.item.vatRate + "%")
                         }}
                     </b-badge>
+                </template>
+
+                <template #cell(description)="data">
+                    <span class="text-muted">{{ data.item.description || "---" }}</span>
                 </template>
 
                 <template #cell(status)="data">
@@ -198,18 +196,6 @@
                         </b-form-group>
                     </b-col>
 
-                    <b-col md="12">
-                        <b-form-group label="Thuộc Công ty">
-                            <b-form-input
-                                :value="
-                                    currentCompanyName ||
-                                    'Đang tải thông tin...'
-                                "
-                                readonly
-                                class="bg-light font-weight-bold text-dark"
-                            />
-                        </b-form-group>
-                    </b-col>
                 </b-row>
 
                 <b-row>
@@ -278,7 +264,6 @@ export default {
         return {
             isBusy: false,
             isSaving: false,
-            currentCompanyName: "", // Biến chứa tên công ty của User đăng nhập
             list: {
                 data: [],
                 total: 0,
@@ -306,10 +291,10 @@ export default {
                 },
                 { key: "code", label: "Mã hàng", sortable: true },
                 { key: "name", label: "Tên hàng hóa", sortable: true },
-                { key: "company", label: "Tên công ty", sortable: true }, // Hiển thị tên công ty
                 { key: "unit", label: "ĐVT", tdClass: "text-center" },
                 { key: "price", label: "Đơn giá", tdClass: "text-right" },
                 { key: "vatRate", label: "Thuế", tdClass: "text-center" },
+                { key: "description", label: "Ghi chú" },
                 { key: "status", label: "Trạng thái", tdClass: "text-center" },
                 { key: "option", label: "Thao tác", thClass: "text-center", tdClass: "text-center align-middle" },
             ],
@@ -327,30 +312,11 @@ export default {
         };
     },
     mounted() {
-        this.loadProfile(); // Lấy thông tin User & Công ty ngay khi load trang
         this.loadVatOptions();
         this.loadData();
     },
     methods: {
-        // 1. Lấy tên công ty hiện tại từ thông tin đăng nhập
-        async loadProfile() {
-            try {
-                const appCompany = this.$app?.info?.company || {};
-                if (appCompany.name) {
-                    this.currentCompanyName = appCompany.name;
-                    return;
-                }
-                const res = await axios.get("/auth/info", {
-                    meta: { suppressGlobalErrorToast: true },
-                });
-                const company = res.data?.company || {};
-                this.currentCompanyName = company.name || "";
-            } catch (e) {
-                this.currentCompanyName = "";
-            }
-        },
-
-        // 2. Tải danh sách sản phẩm
+        // Tải danh sách sản phẩm
         async loadData() {
             this.isBusy = true;
             try {
@@ -534,9 +500,5 @@ export default {
 }
 .text-right {
     text-align: right;
-}
-/* Kiểu cho ô input chỉ đọc nhìn đẹp hơn */
-.bg-light {
-    background-color: #f8f9fa !important;
 }
 </style>

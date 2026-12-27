@@ -66,10 +66,6 @@
                     <small class="text-muted" v-if="data.item.taxCode">MST: {{ data.item.taxCode }}</small>
                 </template>
 
-                <template #cell(managedBy)>
-                    <span class="font-weight-bold text-dark">{{ currentCompanyName || '---' }}</span>
-                </template>
-
                 <template #cell(status)="data">
                     <b-badge :variant="data.item.status === 1 ? 'success' : 'secondary'">
                         {{ data.item.status === 1 ? "Hoạt động" : "Ngừng hoạt động" }}
@@ -221,7 +217,6 @@ export default {
             isBusy: false,
             isSaving: false,
             lookingUpTaxCode: false,
-            currentCompanyName: "",
             list: {
                 data: [],
                 total: 0,
@@ -240,7 +235,7 @@ export default {
                 { key: "index", label: "#", tdClass: "text-center" },
                 { key: "code", label: "Mã KH" },
                 { key: "companyName", label: "Khách hàng" },
-                { key: "managedBy", label: "Đơn vị quản lý" },
+                { key: "email", label: "Email" },
                 { key: "phone", label: "Điện thoại" },
                 { key: "status", label: "Trạng thái", tdClass: "text-center" },
                 { key: "option", label: "Thao tác", thClass: "text-center", tdClass: "text-center align-middle" },
@@ -250,7 +245,6 @@ export default {
         };
     },
     mounted() {
-        this.loadProfile();
         this.loadData();
     },
     methods: {
@@ -270,22 +264,6 @@ export default {
                 description: "",
                 status: 1,
             };
-        },
-        async loadProfile() {
-            try {
-                const appCompany = this.$app?.info?.company || {};
-                if (appCompany.name) {
-                    this.currentCompanyName = appCompany.name;
-                    return;
-                }
-                const res = await axios.get("/auth/info", {
-                    meta: { suppressGlobalErrorToast: true },
-                });
-                const company = res.data?.company || {};
-                this.currentCompanyName = company.name || "";
-            } catch (e) {
-                this.currentCompanyName = "";
-            }
         },
         async loadData() {
             this.isBusy = true;
