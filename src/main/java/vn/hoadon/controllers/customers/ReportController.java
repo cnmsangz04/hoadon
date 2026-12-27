@@ -105,8 +105,7 @@ public class ReportController extends BaseController {
             row.put("status", inv.getStatus());
             row.put("amount", inv.getAmount());
             row.put("stockIssueType", inv.getStockIssueType());
-            row.put("orderCode", inv.getLookupCode());
-            // Mã hóa đơn nếu có cột bill.code trong JSON others hoặc bill; ở đây dùng lookupCode làm mã đơn hàng
+            row.put("orderCode", inv.getBill());
 
             Long formId = inv.getFormId() != null ? inv.getFormId().longValue() : null;
             if (formId != null) {
@@ -226,8 +225,8 @@ public class ReportController extends BaseController {
 
                 int col = 0;
                 row.createCell(col++).setCellValue(stt++); // STT
-                // Mã đơn hàng: invoices.bill.code (nếu lưu trong others/bill). Tạm dùng lookupCode là mã đơn hàng
-                row.createCell(col++).setCellValue(safe(inv.getLookupCode()));
+                // Mã đơn hàng do người dùng nhập; mã tra cứu nằm riêng ở lookup_code.
+                row.createCell(col++).setCellValue(safe(inv.getBill()));
 
                 // Ký hiệu: form_invoices.form_code + form_invoices.serial
                 String formCode = "";

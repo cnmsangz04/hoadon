@@ -365,7 +365,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         e.setAmountInWords(p.amountInWords);
         e.setVatRate(salesInvoice || stockIssue ? null : (p.vatRate != null ? p.vatRate : (short)-1));
         e.setVatRateOther(salesInvoice || stockIssue ? 0 : (p.vatRateOther != null ? p.vatRateOther : 0));
-        e.setBill(null);
+        e.setBill(p.orderCode == null || p.orderCode.trim().isEmpty() ? null : p.orderCode.trim());
         e.setOthers(stockIssue ? serializeSafely(p.stockInfo) : null);
         e.setRelated(normalizeRelatedReason(p.relatedReason));
         e.setCustomer(serializeSafely(stockIssue ? customerFromStockInfo(p.customer, p.stockInfo) : p.customer));

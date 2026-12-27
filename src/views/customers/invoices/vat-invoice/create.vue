@@ -71,7 +71,7 @@
             </b-col>
             <b-col lg="4" md="6">
               <b-form-group :label="$t('vatInvoiceForm.orderCode')" label-class="form-label">
-                <b-form-input :value="frmData.order.code || ''" />
+                <b-form-input v-model="frmData.order.code" />
               </b-form-group>
             </b-col>
           </b-row>

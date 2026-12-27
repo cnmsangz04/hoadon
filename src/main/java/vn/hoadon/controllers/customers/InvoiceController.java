@@ -379,7 +379,7 @@ public class InvoiceController extends BaseController {
         resp.put("dateExport", inv.getDateExport());
         resp.put("paymentType", inv.getPaymentType());
         resp.put("status", inv.getStatus());
-        resp.put("orderCode", inv.getLookupCode());
+        resp.put("orderCode", inv.getBill());
         resp.put("total", inv.getTotal());
         resp.put("vatAmount", inv.getVatAmount());
         resp.put("amount", inv.getAmount());
