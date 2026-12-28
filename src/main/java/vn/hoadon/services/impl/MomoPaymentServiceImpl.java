@@ -90,7 +90,8 @@ public class MomoPaymentServiceImpl implements MomoPaymentService {
 
             HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("MoMo trả HTTP " + response.statusCode());
+                throw new IllegalStateException("MoMo trả HTTP " + response.statusCode()
+                        + ": " + compactResponseBody(response.body()));
             }
 
             Map<String, Object> responseBody = objectMapper.readValue(response.body(), new TypeReference<>() {});
@@ -221,5 +222,13 @@ public class MomoPaymentServiceImpl implements MomoPaymentService {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
+    }
+
+    private String compactResponseBody(String body) {
+        if (body == null || body.isBlank()) {
+            return "(không có response body)";
+        }
+        String compact = body.replaceAll("\\s+", " ").trim();
+        return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 }
