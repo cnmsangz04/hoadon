@@ -241,6 +241,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         Long targetCompanyId = companyId != null
                 ? companyId
                 : src.getCompanyId() != null ? src.getCompanyId().longValue() : null;
+        validateFormForCompany(numberingPayload.formId, targetCompanyId, numberingPayload.stockIssueType);
         assignInvoiceNumberId(e, targetCompanyId, numberingPayload);
         e.setCreatedAt(LocalDateTime.now());
         e.setUpdatedAt(LocalDateTime.now());
@@ -254,7 +255,10 @@ public class InvoiceServiceImpl implements InvoiceService {
         if (companyId == null || formId == null) return;
         java.util.List<vn.hoadon.entity.InvoiceNumberEntity> lst = invoiceNumberRepository.findByCompanyIdAndFormId(companyId, formId);
         if (lst != null && !lst.isEmpty()) {
-            vn.hoadon.entity.InvoiceNumberEntity selected = lst.stream().filter(x -> java.util.Objects.equals(x.getStatus(), 1)).findFirst().orElse(lst.get(0));
+            vn.hoadon.entity.InvoiceNumberEntity selected = lst.stream()
+                    .filter(x -> java.util.Objects.equals(x.getStatus(), 1))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Bộ đếm của mẫu hóa đơn đã ngừng kích hoạt"));
             if (selected != null && selected.getId() != null) {
                 e.setInvoiceNumberId(selected.getId().intValue());
             }
@@ -286,6 +290,9 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
         if (!Integer.valueOf(0).equals(form.getSystem()) || companyId == null || !companyId.equals(form.getCompanyId())) {
             throw new IllegalArgumentException("Mẫu hóa đơn không thuộc công ty hiện tại");
+        }
+        if (!Integer.valueOf(1).equals(form.getStatus())) {
+            throw new IllegalArgumentException("Mẫu hóa đơn đã ngừng kích hoạt");
         }
         if (form.getCategory() == null || (form.getCategory() != 1 && form.getCategory() != 2 && form.getCategory() != 6)) {
             throw new IllegalArgumentException("Loại mẫu hóa đơn không hợp lệ");

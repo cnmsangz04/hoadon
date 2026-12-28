@@ -926,6 +926,9 @@ public class InvoiceController extends BaseController {
                 || form.getCompanyId() == null || !companyId.equals(form.getCompanyId())) {
             throw new IllegalArgumentException("Mẫu hóa đơn không thuộc công ty hiện tại");
         }
+        if (!Integer.valueOf(1).equals(form.getStatus())) {
+            throw new IllegalArgumentException("Mẫu hóa đơn đã ngừng kích hoạt");
+        }
         return form;
     }
 
@@ -950,7 +953,7 @@ public class InvoiceController extends BaseController {
             if (c.getStatus() != null && c.getStatus() == 1) { counter = c; break; }
         }
         if (counter == null && !counters.isEmpty()) {
-            counter = counters.get(0);
+            throw new IllegalArgumentException("Bộ đếm của mẫu hóa đơn đã ngừng kích hoạt");
         }
         if (counter == null) {
             counter = new InvoiceNumberEntity();

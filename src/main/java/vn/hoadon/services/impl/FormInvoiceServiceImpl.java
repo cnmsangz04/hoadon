@@ -266,12 +266,33 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         if (!Integer.valueOf(0).equals(form.getSystem())) return;
         boolean active = Integer.valueOf(1).equals(form.getStatus());
         if (active) {
+            List<FormInvoiceEntity> previouslyActive = form.getCategory() == 6
+                    ? repo.findByCompanyIdAndSystemAndCategoryAndStockIssueTypeAndStatus(
+                            form.getCompanyId(), form.getSystem(), form.getCategory(), form.getStockIssueType(), 1)
+                    : repo.findByCompanyIdAndSystemAndCategoryAndStatus(
+                            form.getCompanyId(), form.getSystem(), form.getCategory(), 1);
+            previouslyActive.stream()
+                    .filter(item -> !Objects.equals(item.getId(), form.getId()))
+                    .forEach(this::deactivateCounter);
+
             form.setStatus(0);
             if (form.getCategory() == 6) repo.deactivateOthersByStockIssueType(form.getCompanyId(), form.getCategory(), form.getStockIssueType(), form.getId());
             else repo.deactivateOthers(form.getCompanyId(), form.getCategory(), form.getId());
             form.setStatus(1);
+
+            List<FormInvoiceEntity> inactiveForms = form.getCategory() == 6
+                    ? repo.findByCompanyIdAndSystemAndCategoryAndStockIssueTypeAndStatus(
+                            form.getCompanyId(), form.getSystem(), form.getCategory(), form.getStockIssueType(), 0)
+                    : repo.findByCompanyIdAndSystemAndCategoryAndStatus(
+                            form.getCompanyId(), form.getSystem(), form.getCategory(), 0);
+            inactiveForms.stream()
+                    .filter(item -> !Objects.equals(item.getId(), form.getId()))
+                    .forEach(this::deactivateCounter);
         }
-        if (!active) return;
+        if (!active) {
+            deactivateCounter(form);
+            return;
+        }
         List<InvoiceNumberEntity> counters = invoiceNumberRepository.findByCompanyIdAndFormId(form.getCompanyId(), form.getId());
         InvoiceNumberEntity counter = counters.stream()
                 .filter(item -> Objects.equals(item.getStatus(), 1))
@@ -289,6 +310,18 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         counter.setStatus(1);
         counter.setUpdatedAt(LocalDateTime.now());
         invoiceNumberRepository.save(counter);
+    }
+
+    private void deactivateCounter(FormInvoiceEntity form) {
+        if (form == null || form.getCompanyId() == null || form.getId() == null) return;
+        List<InvoiceNumberEntity> counters = invoiceNumberRepository.findByCompanyIdAndFormId(
+                form.getCompanyId(), form.getId());
+        LocalDateTime now = LocalDateTime.now();
+        for (InvoiceNumberEntity counter : counters) {
+            counter.setStatus(0);
+            counter.setUpdatedAt(now);
+            invoiceNumberRepository.save(counter);
+        }
     }
 
     private int existingInvoiceMaxNo(FormInvoiceEntity form) {
