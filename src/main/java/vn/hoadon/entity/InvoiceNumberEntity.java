@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "invoice_numbers")
+@Table(name = "invoice_numbers", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_invoice_numbers_company_form", columnNames = {"company_id", "form_id"})
+})
 public class InvoiceNumberEntity {
 
     @Id
@@ -18,7 +20,7 @@ public class InvoiceNumberEntity {
     private Long formId;
 
     @Column(name = "category", nullable = false, columnDefinition = "tinyint")
-    private Integer category; // 1: VAT, 2: Sales
+    private Integer category; // 1: VAT, 2: Sales, 6: stock issue
 
     @Column(name = "total", nullable = false)
     private Integer total;

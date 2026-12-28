@@ -141,9 +141,11 @@ public class InvoiceController extends BaseController {
         if (category == 6 && !validStockIssueType(stockIssueType)) {
             return ResponseEntity.badRequest().body(new ErrorDTO("Thiếu loại phiếu xuất kho"));
         }
-        FormInvoiceEntity activeVatForm = category == 6
-                ? templateBindings.activeStockIssueForm(companyId, stockIssueType)
-                : templateBindings.activeForm(companyId, category);
+        FormInvoiceEntity activeVatForm = category == 1
+                ? templateBindings.activeVatForm(companyId)
+                : category == 2
+                ? templateBindings.activeSalesForm(companyId)
+                : templateBindings.activeStockIssueForm(companyId, stockIssueType);
         if (activeVatForm == null) {
             return ResponseEntity.badRequest().body(new ErrorDTO(
                     category == 2 ? "Chưa có mẫu hóa đơn bán hàng được kích hoạt" : category == 6 ? "Chưa có mẫu phiếu xuất kho được kích hoạt" : "Chưa có mẫu hóa đơn GTGT được kích hoạt"));
@@ -955,7 +957,9 @@ public class InvoiceController extends BaseController {
             counter.setCompanyId(companyId);
             counter.setFormId(formId);
             counter.setCategory(form.getCategory() != null ? form.getCategory() : 1);
-            counter.setTotal(0);
+            Integer maxNo = invoiceRepository.findMaxNoByCompanyIdAndFormId(
+                    Math.toIntExact(companyId), Math.toIntExact(formId));
+            counter.setTotal(maxNo == null ? 0 : maxNo);
             counter.setStatus(1); // active
             counter.setCreatedAt(java.time.LocalDateTime.now());
             counter = invoiceNumberRepository.save(counter);

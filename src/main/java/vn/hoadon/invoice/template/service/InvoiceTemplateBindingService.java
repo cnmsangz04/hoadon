@@ -19,20 +19,18 @@ public class InvoiceTemplateBindingService {
     private final InvoiceTemplateRepository templates;
     private final InvoiceFormTemplateService formTemplates;
     private final InvoiceAssetService assets;
-    private final CompanyInvoiceDefaultRepository defaults;
     private final CompanyRepository companies;
     private final InvoiceTemplateService templateService;
 
     public InvoiceTemplateBindingService(FormInvoiceRepository forms, InvoiceTemplateVersionRepository versions, InvoiceTemplateRepository templates,
                                           InvoiceFormTemplateService formTemplates, InvoiceAssetService assets,
-                                          CompanyInvoiceDefaultRepository defaults, CompanyRepository companies,
+                                          CompanyRepository companies,
                                           InvoiceTemplateService templateService) {
         this.forms = forms;
         this.versions = versions;
         this.templates = templates;
         this.formTemplates = formTemplates;
         this.assets = assets;
-        this.defaults = defaults;
         this.companies = companies;
         this.templateService = templateService;
     }
@@ -52,23 +50,26 @@ public class InvoiceTemplateBindingService {
 
     @Transactional
     public FormInvoiceEntity activeForm(Long companyId, int category) {
+        return activeCompanyForm(companyId, category);
+    }
+
+    @Transactional
+    public FormInvoiceEntity activeVatForm(Long companyId) {
+        return activeCompanyForm(companyId, 1);
+    }
+
+    @Transactional
+    public FormInvoiceEntity activeSalesForm(Long companyId) {
+        return activeCompanyForm(companyId, 2);
+    }
+
+    private FormInvoiceEntity activeCompanyForm(Long companyId, int category) {
         companies.lockById(companyId).orElseThrow(TemplateException::missing);
-        var selection = defaults.findByCompanyIdAndCategory(companyId, category).orElse(null);
-        if (selection == null) {
-            var candidates = forms.findByCompanyIdAndSystemAndCategoryAndStatus(companyId, 0, category, 1);
-            if (candidates.size() > 1) throw TemplateException.invalid("DEFAULT_FORM_CONFLICT", "Có nhiều mẫu cùng kích hoạt; cần đối chiếu trước khi chọn mặc định");
-            selection = new CompanyInvoiceDefaultEntity();
-            selection.setCompanyId(companyId);
-            selection.setCategory(category);
-            selection.setActivationPolicy("COMPAT_SINGLE_ACTIVE_PER_CATEGORY");
-            selection.setFormInvoiceId(candidates.isEmpty() ? null : candidates.getFirst().getId());
-            selection.setUpdatedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC));
-            defaults.save(selection);
+        var candidates = forms.findByCompanyIdAndSystemAndCategoryAndStatus(companyId, 0, category, 1);
+        if (candidates.size() > 1) {
+            throw TemplateException.invalid("ACTIVE_FORM_CONFLICT", "Có nhiều mẫu cùng kích hoạt; cần đối chiếu trước khi chọn mẫu");
         }
-        if (selection.getFormInvoiceId() == null) return null;
-        var form = forms.findById(selection.getFormInvoiceId()).orElseThrow(TemplateException::missing);
-        if (!Objects.equals(form.getCompanyId(), companyId) || !Objects.equals(form.getCategory(), category) || !Objects.equals(form.getSystem(), 0) || !Objects.equals(form.getStatus(), 1)) throw TemplateException.invalid("DEFAULT_FORM_INVALID", "Mẫu mặc định không còn phù hợp; vui lòng chọn lại");
-        return form;
+        return candidates.isEmpty() ? null : candidates.getFirst();
     }
 
     @Transactional

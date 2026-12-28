@@ -661,8 +661,10 @@ public class InvoiceImportServiceImpl implements InvoiceImportService {
                 List<FormInvoiceEntity> forms = formInvoiceRepository.findByCompanyIdAndSystemAndCategoryAndStatus(companyId, 0, 6, 1);
                 activeForm = forms.size() == 1 ? forms.get(0) : null;
             }
+        } else if (Integer.valueOf(1).equals(category)) {
+            activeForm = templateBindings.activeVatForm(companyId);
         } else {
-            activeForm = templateBindings.activeForm(companyId, category);
+            activeForm = templateBindings.activeSalesForm(companyId);
         }
         if (activeForm == null) {
             throw new IllegalArgumentException(Integer.valueOf(6).equals(category)

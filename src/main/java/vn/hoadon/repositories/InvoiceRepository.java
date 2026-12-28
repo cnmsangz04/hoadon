@@ -72,6 +72,9 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, Long> {
     boolean existsByLookupCode(String lookupCode);
     boolean existsByFormId(Integer formId);
 
+    @Query("SELECT MAX(i.no) FROM InvoiceEntity i WHERE i.companyId = :companyId AND i.formId = :formId")
+    Integer findMaxNoByCompanyIdAndFormId(@Param("companyId") Integer companyId, @Param("formId") Integer formId);
+
     java.util.Optional<InvoiceEntity> findByLookupCode(String lookupCode);
 
     java.util.Optional<InvoiceEntity> findFirstByCompanyIdAndNoOrderByIdDesc(Integer companyId, Integer no);

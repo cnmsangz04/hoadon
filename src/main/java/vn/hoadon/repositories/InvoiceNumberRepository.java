@@ -10,5 +10,4 @@ import java.util.List;
 public interface InvoiceNumberRepository extends JpaRepository<InvoiceNumberEntity, Long> {
     List<InvoiceNumberEntity> findByCompanyIdAndFormId(Long companyId, Long formId);
     List<InvoiceNumberEntity> findByCompanyIdAndStatus(Long companyId, Integer status);
-    List<InvoiceNumberEntity> findByCompanyIdAndCategoryAndStatus(Long companyId, Integer category, Integer status);
 }

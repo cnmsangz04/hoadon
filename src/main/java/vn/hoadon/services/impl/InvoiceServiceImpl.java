@@ -266,7 +266,9 @@ public class InvoiceServiceImpl implements InvoiceService {
         counter.setCompanyId(companyId);
         counter.setFormId(formId);
         counter.setCategory(form.getCategory());
-        counter.setTotal(0);
+        Integer maxNo = invoiceRepository.findMaxNoByCompanyIdAndFormId(
+                Math.toIntExact(companyId), Math.toIntExact(formId));
+        counter.setTotal(maxNo == null ? 0 : maxNo);
         counter.setStatus(1);
         counter.setCreatedAt(java.time.LocalDateTime.now());
         counter.setUpdatedAt(java.time.LocalDateTime.now());

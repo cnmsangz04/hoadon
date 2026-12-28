@@ -1,8 +1,6 @@
 package vn.hoadon.services.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import vn.hoadon.invoice.template.persistence.CompanyInvoiceDefaultEntity;
-import vn.hoadon.invoice.template.persistence.CompanyInvoiceDefaultRepository;
 import vn.hoadon.repositories.CompanyRepository;
 import vn.hoadon.repositories.InvoiceRepository;
 import vn.hoadon.repositories.RegisterInvoiceRepository;
@@ -34,7 +32,6 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
     @Autowired private CompanyRepository companies;
     @Autowired private InvoiceRepository invoices;
     @Autowired private RegisterInvoiceRepository declarations;
-    @Autowired private CompanyInvoiceDefaultRepository defaults;
     @Autowired private vn.hoadon.invoice.template.service.InvoiceFormTemplateService formTemplates;
     @Autowired private vn.hoadon.invoice.template.service.InvoiceTemplateStorageCleanupService templateStorageCleanup;
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
@@ -136,7 +133,7 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         FormInvoiceEntity saved = repo.saveAndFlush(form);
         var access = new vn.hoadon.invoice.template.service.TemplateAccess(saved.getCompanyId(), saved.getUserId(), Integer.valueOf(1).equals(saved.getSystem()));
         formTemplates.editable(saved.getId(), "form-" + saved.getId(), access, initialLayout);
-        synchronizeActivation(saved, false);
+        synchronizeActivation(saved);
         return saved;
     }
 
@@ -152,7 +149,6 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         if (current == null) return Optional.empty();
         lockCompany(current);
         entityManager.refresh(current);
-        boolean wasActive = Integer.valueOf(1).equals(current.getStatus());
         if (patch.getSystem() != null && !patch.getSystem().equals(current.getSystem())) throw new IllegalArgumentException("Không được thay đổi phạm vi mẫu");
         if (patch.getCompanyId() != null && !patch.getCompanyId().equals(current.getCompanyId())) throw new IllegalArgumentException("Không được chuyển mẫu sang công ty khác");
         validateSystemScope(current);
@@ -182,7 +178,7 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
         var access = new vn.hoadon.invoice.template.service.TemplateAccess(current.getCompanyId(), current.getUserId(), Integer.valueOf(1).equals(current.getSystem()));
         if (!deactivating) formTemplates.validateBinding(current, access);
         formTemplates.synchronizeName(current, access);
-        synchronizeActivation(current, wasActive);
+        synchronizeActivation(current);
         return Optional.of(repo.save(current));
     }
 
@@ -257,7 +253,7 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
 
     private static boolean contains(List<String> values, String value) { return values != null && values.contains(value); }
 
-    private void synchronizeActivation(FormInvoiceEntity form, boolean wasActive) {
+    private void synchronizeActivation(FormInvoiceEntity form) {
         if (TemplateDocumentType.isErrorNotice(form.getDocumentType())
                 || TemplateDocumentType.isRegisterInvoice(form.getDocumentType())) {
             if (Integer.valueOf(1).equals(form.getStatus())) {
@@ -275,32 +271,30 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
             else repo.deactivateOthers(form.getCompanyId(), form.getCategory(), form.getId());
             form.setStatus(1);
         }
-        if (form.getCategory() == 6) return;
-        var selection = defaults.findByCompanyIdAndCategory(form.getCompanyId(), form.getCategory()).orElse(null);
-        if (selection == null) {
-            if (!active) return;
-            selection = new CompanyInvoiceDefaultEntity();
-            selection.setCompanyId(form.getCompanyId());
-            selection.setCategory(form.getCategory());
-            selection.setActivationPolicy("COMPAT_SINGLE_ACTIVE_PER_CATEGORY");
-        }
-        if (active) selection.setFormInvoiceId(form.getId());
-        else if (java.util.Objects.equals(selection.getFormInvoiceId(), form.getId())) selection.setFormInvoiceId(null);
-        selection.setUpdatedAt(LocalDateTime.now(java.time.ZoneOffset.UTC));
-        defaults.save(selection);
-        if (!active || wasActive) return;
-        List<InvoiceNumberEntity> counters = invoiceNumberRepository.findByCompanyIdAndCategoryAndStatus(form.getCompanyId(), form.getCategory(), 1);
-        InvoiceNumberEntity counter = counters.isEmpty() ? new InvoiceNumberEntity() : counters.getFirst();
+        if (!active) return;
+        List<InvoiceNumberEntity> counters = invoiceNumberRepository.findByCompanyIdAndFormId(form.getCompanyId(), form.getId());
+        InvoiceNumberEntity counter = counters.stream()
+                .filter(item -> Objects.equals(item.getStatus(), 1))
+                .findFirst()
+                .orElse(counters.isEmpty() ? new InvoiceNumberEntity() : counters.getFirst());
         if (counter.getId() == null) {
             counter.setCompanyId(form.getCompanyId());
+            counter.setFormId(form.getId());
             counter.setCategory(form.getCategory());
-            counter.setTotal(0);
+            counter.setTotal(existingInvoiceMaxNo(form));
             counter.setStatus(1);
             counter.setCreatedAt(LocalDateTime.now());
         }
-        counter.setFormId(form.getId());
+        if (counter.getTotal() == null) counter.setTotal(0);
+        counter.setStatus(1);
         counter.setUpdatedAt(LocalDateTime.now());
         invoiceNumberRepository.save(counter);
+    }
+
+    private int existingInvoiceMaxNo(FormInvoiceEntity form) {
+        Integer maxNo = invoices.findMaxNoByCompanyIdAndFormId(
+                Math.toIntExact(form.getCompanyId()), Math.toIntExact(form.getId()));
+        return maxNo == null ? 0 : maxNo;
     }
 
     private static boolean changed(Object patch, Object current) { return patch != null && !patch.equals(current); }
