@@ -1,10 +1,18 @@
 package vn.hoadon.controllers.customers;
 
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +33,11 @@ import vn.hoadon.services.patvan.PatvanMessageType;
 import vn.hoadon.services.patvan.PatvanPostResult;
 import vn.hoadon.services.patvan.PatvanTransmissionService;
 import vn.hoadon.invoice.template.service.RegisterInvoiceDocumentService;
+import vn.hoadon.util.UploadPath;
 
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.*;
@@ -43,6 +55,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 @RequestMapping("/v1/register-invoices")
 public class RegisterInvoiceController extends BaseController {
     private static final Logger log = LoggerFactory.getLogger(RegisterInvoiceController.class);
+    private static final MediaType XLSX_MEDIA_TYPE = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    private static final String REGISTER_IMPORT_DIR = "importtokhai";
+    private static final String REGISTER_TEMPLATE_FILE = "mau-import-to-khai.xlsx";
 
     private final RegisterInvoiceService service;
     private final CompanyRepository companyRepository;
@@ -139,6 +156,130 @@ public class RegisterInvoiceController extends BaseController {
         legal.put("gender", dto.getLegalGender());
         res.put("legalRepresentative", legal);
         return ResponseEntity.ok(res);
+    }
+
+    @GetMapping("/template")
+    public ResponseEntity<?> downloadImportTemplate() {
+        permission("register-invoice-save");
+        UserEntity user = currentUser();
+        if (user == null || user.getCompanyId() == null) return ResponseEntity.status(403).build();
+        try {
+            Path template = UploadPath.resolveCompanyTypeDir(user.getCompanyId(), REGISTER_IMPORT_DIR)
+                    .resolve(REGISTER_TEMPLATE_FILE)
+                    .normalize();
+            if (!Files.exists(template) || !Files.isRegularFile(template)) {
+                return ResponseEntity.status(404).body("Chưa có file mẫu import tờ khai");
+            }
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"mau-import-to-khai.xlsx\"")
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, max-age=0")
+                    .header("Pragma", "no-cache")
+                    .contentType(XLSX_MEDIA_TYPE)
+                    .body(Files.readAllBytes(template));
+        } catch (Exception ex) {
+            return ResponseEntity.status(500).body("Không thể đọc file mẫu import tờ khai");
+        }
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> importDeclaration(@RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        permission("register-invoice-save");
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body("Vui lòng chọn file Excel");
+        }
+        String filename = Objects.toString(file.getOriginalFilename(), "").toLowerCase(Locale.ROOT);
+        if (!(filename.endsWith(".xlsx") || filename.endsWith(".xls"))) {
+            return ResponseEntity.badRequest().body("Chỉ hỗ trợ file Excel .xlsx hoặc .xls");
+        }
+        if (file.getSize() > 5 * 1024 * 1024) {
+            return ResponseEntity.badRequest().body("File Excel không được vượt quá 5 MB");
+        }
+        try (InputStream input = file.getInputStream(); Workbook workbook = WorkbookFactory.create(input)) {
+            Sheet main = workbook.getSheet("Thông tin tờ khai");
+            if (main == null && workbook.getNumberOfSheets() > 0) main = workbook.getSheetAt(0);
+            DataFormatter formatter = new DataFormatter();
+            if (main == null || main.getRow(0) == null
+                    || !cellText(main.getRow(0).getCell(0), formatter).startsWith("Tờ khai - ")
+                    || main.getRow(0).getLastCellNum() < 52) {
+                return ResponseEntity.badRequest().body("File Excel không đúng cấu trúc mẫu tờ khai 52 cột");
+            }
+            Row row = main.getRow(1);
+            if (row == null || cellText(row.getCell(0), formatter).isBlank()) {
+                return ResponseEntity.badRequest().body("File Excel chưa có dòng dữ liệu tờ khai");
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            String declarationType = cellText(row.getCell(0), formatter);
+            if (!declarationType.equals("1") && !declarationType.equals("2")) {
+                return ResponseEntity.badRequest().body("Loại tờ khai phải là 1 hoặc 2");
+            }
+            result.put("declarationType", Integer.parseInt(declarationType));
+            putIfPresent(result, "declarationDate", cellText(row.getCell(1), formatter));
+            putIfPresent(result, "invoiceForms", splitCodes(cellText(row.getCell(2), formatter)));
+            putIfPresent(result, "sendMethodsA", splitCodes(cellText(row.getCell(3), formatter)));
+            putIfPresent(result, "sendMethodsB", splitCodes(cellText(row.getCell(4), formatter)));
+            putIfPresent(result, "sendMethodsC", splitCodes(cellText(row.getCell(5), formatter)));
+            putIfPresent(result, "transferMethods", splitCodes(cellText(row.getCell(6), formatter)));
+            putIfPresent(result, "invoiceTypes", splitCodes(cellText(row.getCell(7), formatter)));
+            putIfPresent(result, "createPlace", cellText(row.getCell(8), formatter));
+
+            result.put("digitalCertificates", readFlatRow(row, 9, formatter,
+                    "orgName", "serialNo", "signFromDate", "signToDate", "sigRegMethod"));
+            result.put("solutionProviders", readFlatRow(row, 14, formatter,
+                    "orgName", "taxCode", "fromDate", "toDate", "note"));
+            result.put("transmitProviders", readFlatRow(row, 19, formatter,
+                    "orgName", "taxCode", "fromDate", "toDate", "note"));
+            result.put("invoiceSuspend", readFlatRow(row, 24, formatter,
+                    "organName", "organTaxCode", "serialNo", "fromDate", "toDate", "note"));
+            result.put("dependentUnits", readFlatRow(row, 30, formatter,
+                    "name", "taxCode", "fromDate", "toDate", "note"));
+            result.put("authorizedLookupUnits", readFlatRow(row, 35, formatter,
+                    "name", "taxCode", "invoiceSalePurchase", "dataFromDate", "dataToDate", "authFromDate", "authToDate", "note"));
+            result.put("integratedDocuments", readFlatRow(row, 43, formatter,
+                    "invoiceType", "formNo", "serial", "name", "taxCode", "purpose", "fromDate", "toDate", "note"));
+            return ResponseEntity.ok(result);
+        } catch (Exception ex) {
+            log.warn("Import tờ khai thất bại, file={}", file.getOriginalFilename(), ex);
+            return ResponseEntity.badRequest().body("Không đọc được file Excel. Vui lòng dùng đúng file mẫu tờ khai.");
+        }
+    }
+
+    private String cellText(Cell cell, DataFormatter formatter) {
+        if (cell == null) return "";
+        if (cell.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
+                && DateUtil.isCellDateFormatted(cell)) {
+            try {
+                return cell.getLocalDateTimeCellValue().toLocalDate().toString();
+            } catch (Exception ignored) { }
+        }
+        return formatter.formatCellValue(cell).trim();
+    }
+
+    private void putIfPresent(Map<String, Object> result, String key, String value) {
+        if (value != null && !value.isBlank()) result.put(key, value);
+    }
+
+    private void putIfPresent(Map<String, Object> result, String key, List<String> value) {
+        if (value != null && !value.isEmpty()) result.put(key, value);
+    }
+
+    private List<String> splitCodes(String value) {
+        if (value == null || value.isBlank()) return List.of();
+        return Arrays.stream(value.split("[,;|\\n]"))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .distinct()
+                .toList();
+    }
+
+    private List<Map<String, Object>> readFlatRow(Row row, int startColumn, DataFormatter formatter, String... keys) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        boolean hasValue = false;
+        for (int columnIndex = 0; columnIndex < keys.length; columnIndex++) {
+            String value = cellText(row.getCell(startColumn + columnIndex), formatter);
+            if (!value.isBlank()) hasValue = true;
+            item.put(keys[columnIndex], value);
+        }
+        return hasValue ? List.of(item) : List.of();
     }
 
     @PostMapping

@@ -6,6 +6,27 @@
         <h4 class="mb-0 font-weight-bold">Tờ Khai Hóa Đơn Điện Tử</h4>
         <b-badge class="ml-2" variant="light">{{ isCopyMode ? 'Sao chép' : (frmData.action === 'update' ? 'Cập nhật' : 'Tạo mới') }}</b-badge>
       </div>
+      <div class="register-import-actions">
+        <input
+          ref="registerImport"
+          type="file"
+          class="d-none"
+          accept=".xlsx,.xls"
+          @change="onRegisterImportFile"
+        />
+        <b-button size="sm" variant="outline-primary" :disabled="registerTemplateDownloading" @click="downloadRegisterTemplate">
+          <b-spinner v-if="registerTemplateDownloading" small class="mr-1"></b-spinner>
+          <i class="fas fa-download mr-1"></i> Tải Excel mẫu
+        </b-button>
+        <b-button size="sm" variant="outline-secondary" @click="chooseRegisterImport">
+          <i class="fas fa-folder-open mr-1"></i> Chọn Excel
+        </b-button>
+        <b-button size="sm" variant="primary" :disabled="!registerImportFile || registerImporting" @click="importRegisterExcel">
+          <b-spinner v-if="registerImporting" small class="mr-1"></b-spinner>
+          <i v-else class="fas fa-file-upload mr-1"></i>
+          {{ registerImporting ? 'Đang import...' : 'Import Excel' }}
+        </b-button>
+      </div>
     </div>
 
     <b-card class="shadow-sm">
@@ -644,6 +665,9 @@ export default {
     return {
       btnLoading: false,
       btnSignature: false,
+      registerImportFile: null,
+      registerImporting: false,
+      registerTemplateDownloading: false,
       signaturePollCancel: null,
       sendToggleA: false,
       sendToggleB: false,
@@ -889,23 +913,15 @@ export default {
       this.sendToggleA = hasAny
     },
     sendToggleB(val) {
-      const allB = [
-        'CDLTTDCQT',
-        'CDLQTCTN',
-        'TCNNgoai'
-      ]
-      if (val) {
-        this.frmData.send_methods_b = Array.from(new Set([...(this.frmData.send_methods_b||[]), ...allB]))
-      } else {
+      if (val && !(this.frmData.send_methods_b || []).length) {
+        this.frmData.send_methods_b = ['CDLTTDCQT']
+      } else if (!val) {
         this.frmData.send_methods_b = []
       }
     },
     'frmData.send_methods_b'(val) {
       const hasAny = Array.isArray(val) && val.length > 0
       this.sendToggleB = hasAny
-    },
-    sendToggleC(val) {
-      this.sendToggleC = !!val
     },
     '$route.params.id'(id, oldId) {
       if (id && id !== oldId) {
@@ -918,6 +934,96 @@ export default {
     }
   },
   methods: {
+    chooseRegisterImport() {
+      if (this.$refs.registerImport) this.$refs.registerImport.click()
+    },
+    onRegisterImportFile(event) {
+      const file = event.target.files && event.target.files[0]
+      this.registerImportFile = file || null
+    },
+    async downloadRegisterTemplate() {
+      this.registerTemplateDownloading = true
+      try {
+        const response = await axios.get('/register-invoices/template', {
+          responseType: 'blob',
+          meta: { suppressGlobalErrorToast: true }
+        })
+        const blob = new Blob([response.data], {
+          type: response.headers['content-type'] || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        })
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'mau-import-to-khai.xlsx'
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+      } catch (error) {
+        const message = error?.response?.data?.message || 'Không thể tải file mẫu import tờ khai'
+        toastError(message, 'REGISTER_IMPORT_TEMPLATE')
+      } finally {
+        this.registerTemplateDownloading = false
+      }
+    },
+    async importRegisterExcel() {
+      if (!this.registerImportFile || this.registerImporting) return
+      this.registerImporting = true
+      try {
+        const form = new FormData()
+        form.append('file', this.registerImportFile)
+        const { data } = await axios.post('/register-invoices/import', form, {
+          meta: { suppressGlobalErrorToast: true }
+        })
+        if (!this.app.provinces.length) await this.loadProvinces()
+        if (data.createPlace) {
+          const place = this.resolveImportPlace(data.createPlace)
+          if (place === null) throw new Error(`Nơi lập '${data.createPlace}' không có trong danh mục tỉnh/thành`)
+          data.createPlace = place
+        }
+        this.applyImportedDeclaration(data || {})
+        this.registerImportFile = null
+        if (this.$refs.registerImport) this.$refs.registerImport.value = ''
+        toastSuccess('Đã import dữ liệu tờ khai vào biểu mẫu')
+      } catch (error) {
+        const body = error?.response?.data
+        const message = typeof body === 'string' ? body : body?.message
+        toastError(message || error?.message || 'Không thể import file Excel tờ khai', 'REGISTER_IMPORT')
+      } finally {
+        this.registerImporting = false
+      }
+    },
+    applyImportedDeclaration(data) {
+      if (data.declarationType !== undefined && data.declarationType !== null && data.declarationType !== '') {
+        this.frmData.declaration_type = Number(data.declarationType) || this.frmData.declaration_type
+      }
+      if (data.declarationDate) this.frmData.declaration_date = this.normalizeDateInput(data.declarationDate)
+      this.frmData.invoice_forms = this.normalizeInvoiceForms(data.invoiceForms || [])
+      this.frmData.send_methods_a = this.normalizeArray(data.sendMethodsA || [])
+      this.frmData.send_methods_b = this.normalizeArray(data.sendMethodsB || [])
+      this.frmData.transfer_methods = this.normalizeTransferMethods(data.transferMethods || [])
+      this.frmData.invoice_types = this.normalizeInvoiceTypes(data.invoiceTypes || [])
+      this.sendToggleC = Array.isArray(data.sendMethodsC) && data.sendMethodsC.length > 0
+      if (data.createPlace) this.frmData.create_place = this.resolveImportPlace(data.createPlace)
+      this.frmData.digital_certificates = this.normalizeDigitalCertificates(data.digitalCertificates || [])
+      this.frmData.solution_providers = this.normalizeProviders(data.solutionProviders || [])
+      this.frmData.transmit_providers = this.normalizeProviders(data.transmitProviders || [])
+      this.frmData.invoice_suspend = this.normalizeDeclarationRows(data.invoiceSuspend || [])
+      this.frmData.dependent_units = this.normalizeDeclarationRows(data.dependentUnits || [])
+      this.frmData.authorized_lookup_units = this.normalizeDeclarationRows(data.authorizedLookupUnits || [])
+      this.frmData.integrated_documents = this.normalizeDeclarationRows(data.integratedDocuments || [])
+    },
+    resolveImportPlace(value) {
+      const raw = String(value).trim()
+      const numeric = Number(raw)
+      if (Number.isFinite(numeric)) {
+        const match = this.app.provinces.find(item => Number(item.id) === numeric)
+        return match ? match.id : null
+      }
+      const normalizeName = name => String(name || '').trim().toLowerCase().replace(/^thành phố\s+/, 'tp ')
+      const match = this.app.provinces.find(item => normalizeName(item.name) === normalizeName(raw))
+      return match ? match.id : null
+    },
     state(field) {
       return this.errors[field] ? false : null
     },
@@ -931,7 +1037,7 @@ export default {
       const sendMethodCount = [
         ...(this.frmData.send_methods_a || []),
         ...(this.frmData.send_methods_b || []),
-        ...(this.sendToggleC ? ['CQT'] : []),
+        ...(this.sendToggleC ? ['CQXLTSCong'] : []),
       ].length
       this.errors = {
         declaration_date: required(this.frmData.declaration_date, 'Vui lòng chọn ngày lập tờ khai'),
@@ -1165,7 +1271,14 @@ export default {
         } catch {
           return null
         }
-      }).filter(item => item && typeof item === 'object' && !Array.isArray(item))
+      }).filter(item => item && typeof item === 'object' && !Array.isArray(item)).map(item => {
+        const normalized = { ...item }
+        const dateKeys = ['fromDate', 'toDate', 'dataFromDate', 'dataToDate', 'authFromDate', 'authToDate']
+        dateKeys.forEach(key => {
+          if (normalized[key]) normalized[key] = this.normalizeDateInput(normalized[key])
+        })
+        return normalized
+      })
     },
     normalizeSendMethods(raw) {
       const result = { a: [], b: [], c: [] }
@@ -1194,7 +1307,6 @@ export default {
       return result
     },
     normalizeDigitalCertificates(raw) {
-      console.log('normalizeDigitalCertificates input:', raw)
       let arr = []
       
       if (Array.isArray(raw)) {
@@ -1261,7 +1373,6 @@ export default {
         }
       }).filter(x => x !== null)
       
-      console.log('normalizeDigitalCertificates result:', result)
       return result
     },
     normalizeProviders(raw) {
@@ -1294,7 +1405,6 @@ export default {
       }).filter(item => item && (item.orgName || item.taxCode))
     },
     parseKeyValueString(str) {
-      console.log('parseKeyValueString input:', str)
       const obj = {}
       try {
         // Bỏ cặp ngoặc nhọn ngoài cùng nếu có
@@ -1330,7 +1440,6 @@ export default {
         console.error('Error parsing key-value string:', e)
       }
       
-      console.log('parseKeyValueString result:', obj)
       return obj
     },
     applyDetail(data) {
@@ -1422,7 +1531,7 @@ export default {
         createPlace: this.frmData.create_place,
         invoiceForms: this.frmData.invoice_forms,
         invoiceTypes: this.frmData.invoice_types,
-        sendMethods: { a: this.frmData.send_methods_a, b: this.frmData.send_methods_b, c: this.sendToggleC ? ['CQT'] : [] },
+        sendMethods: { a: this.frmData.send_methods_a, b: this.frmData.send_methods_b, c: this.sendToggleC ? ['CQXLTSCong'] : [] },
         transferMethods: this.frmData.transfer_methods,
         digitalCertificates,
         solutionProviders: (this.frmData.solution_providers || []).map(mapProvider),
@@ -1792,6 +1901,13 @@ export default {
 </script>
 
 <style scoped>
+.register-import-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Căn chỉnh các dòng văn bản chỉ đọc */
 .form-control-plaintext {
   padding-left: 0;
@@ -1971,6 +2087,15 @@ export default {
 }
 
 @media (max-width: 576px) {
+  .register-import-actions {
+    margin-top: 8px;
+    width: 100%;
+  }
+
+  .register-import-actions .btn {
+    flex: 1 1 auto;
+  }
+
   .signature-section-heading {
     align-items: stretch;
     flex-direction: column;

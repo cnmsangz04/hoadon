@@ -4,6 +4,27 @@
       <b-container fluid>
         <div class="page-header mb-2">
           <h1 class="page-title">Hồ sơ</h1>
+          <div class="profile-import-actions">
+            <input
+              ref="profileImport"
+              type="file"
+              class="d-none"
+              accept=".xlsx,.xls"
+              @change="onProfileImportFile"
+            />
+            <b-button size="sm" variant="outline-primary" :disabled="profileTemplateDownloading" @click="downloadProfileTemplate">
+              <b-spinner v-if="profileTemplateDownloading" small class="mr-1"></b-spinner>
+              <i class="fas fa-download mr-1"></i> Tải Excel mẫu
+            </b-button>
+            <b-button size="sm" variant="outline-secondary" @click="chooseProfileImport">
+              <i class="fas fa-folder-open mr-1"></i> Chọn Excel
+            </b-button>
+            <b-button size="sm" variant="primary" :disabled="!profileImportFile || profileImporting" @click="importProfileExcel">
+              <b-spinner v-if="profileImporting" small class="mr-1"></b-spinner>
+              <i v-else class="fas fa-file-upload mr-1"></i>
+              {{ profileImporting ? "Đang import..." : "Import Excel" }}
+            </b-button>
+          </div>
         </div>
 
         <!-- Thông tin đơn vị -->
@@ -1120,7 +1141,10 @@ export default {
       errors: {},
       logoName: null,
       faviconName: null,
-      manualDate: ""
+      manualDate: "",
+      profileImportFile: null,
+      profileImporting: false,
+      profileTemplateDownloading: false
     };
   },
 
@@ -1150,6 +1174,66 @@ export default {
   },
 
   methods: {
+    chooseProfileImport() {
+      if (this.$refs.profileImport) this.$refs.profileImport.click();
+    },
+
+    onProfileImportFile(event) {
+      const file = event.target.files && event.target.files[0];
+      this.profileImportFile = file || null;
+    },
+
+    async downloadProfileTemplate() {
+      this.profileTemplateDownloading = true;
+      try {
+        const response = await axios.get("/setting/profile/template", {
+          responseType: "blob",
+          meta: { suppressGlobalErrorToast: true }
+        });
+        const blob = new Blob([response.data], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "mau-ho-so.xlsx";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+      } catch (error) {
+        const message = error?.response?.data?.message || "Không thể tải file Excel mẫu";
+        this.$toastr.error(message, "Lỗi");
+      } finally {
+        this.profileTemplateDownloading = false;
+      }
+    },
+
+    async importProfileExcel() {
+      if (!this.profileImportFile || this.profileImporting) return;
+      this.profileImporting = true;
+      const formData = new FormData();
+      formData.append("file", this.profileImportFile);
+      try {
+        const response = await axios.post("/setting/profile/import", formData, {
+          meta: { suppressGlobalErrorToast: true }
+        });
+        this.$toastr.success(response?.data?.message || "Đã import thông tin hồ sơ", "Thành công");
+        this.profileImportFile = null;
+        if (this.$refs.profileImport) this.$refs.profileImport.value = "";
+        this.importData();
+      } catch (error) {
+        const body = error?.response?.data;
+        const fieldErrors = body?.errors ? Object.values(body.errors).flat() : [];
+        const message = fieldErrors.length
+          ? fieldErrors.join("; ")
+          : (typeof body === "string" ? body : body?.message) || "Không thể import thông tin hồ sơ";
+        this.$toastr.error(message, "Import thất bại");
+      } finally {
+        this.profileImporting = false;
+      }
+    },
+
     onUploadLogo(e) {
       const files = e.target.files || e.dataTransfer.files;
       if (!files.length) return;
@@ -1895,6 +1979,21 @@ export default {
   padding: 12px;
 }
 
+.page-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.profile-import-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .title-contact {
   display: flex;
   align-items: center;
@@ -1950,6 +2049,14 @@ export default {
 }
 
 @media (max-width: 576px) {
+  .profile-import-actions {
+    width: 100%;
+  }
+
+  .profile-import-actions .btn {
+    flex: 1 1 auto;
+  }
+
   .profile-form-actions {
     align-items: stretch;
     flex-direction: column-reverse;
