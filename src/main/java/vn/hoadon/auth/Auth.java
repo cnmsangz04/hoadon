@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Transactional;
 import vn.hoadon.dto.auth.AuthRequest;
 import vn.hoadon.dto.auth.AuthResponse;
 import vn.hoadon.entity.CompanyEntity;
@@ -27,12 +28,17 @@ import vn.hoadon.repositories.LoginSessionRepository;
 import vn.hoadon.repositories.UserRepository;
 import vn.hoadon.security.JwtUtil;
 import vn.hoadon.services.CompanyIpSecurityService;
+import vn.hoadon.services.CompanyService;
 import vn.hoadon.services.MailQueueService;
 import vn.hoadon.services.TaxCodeLookupService;
 import vn.hoadon.services.UserService;
 import vn.hoadon.util.ClientIpUtil;
 
 import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +59,15 @@ public class Auth {
     @Autowired private LoginSessionRepository loginSessionRepository;
     @Autowired private CompanyIpSecurityService companyIpSecurityService;
     @Autowired private TaxCodeLookupService taxCodeLookupService;
+    @Autowired private CompanyService companyService;
+
+    @Value("${app.registration.otp-secret}")
+    private String registrationOtpSecret;
+
+    private static final int OTP_EXPIRY_MINUTES = 5;
+    private static final int OTP_MAX_ATTEMPTS = 5;
+    private static final int OTP_RESEND_COOLDOWN_SECONDS = 60;
+    private static final int OTP_MAX_REQUESTS_PER_HOUR = 10;
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -70,6 +85,12 @@ public class Auth {
         UserEntity user = uOpt.get();
         if (user.getStatus() == null || user.getStatus() == 0) {
             return ResponseEntity.status(403).body("Account inactive");
+        }
+
+        if (user.getCompanyId() == null || companyRepository.findById(user.getCompanyId())
+                .map(company -> company.getDeletedAt() != null || Integer.valueOf(0).equals(company.getStatus()))
+                .orElse(true)) {
+            return ResponseEntity.status(403).body("Công ty không còn hoạt động");
         }
 
         boolean passwordMatch = passwordEncoder.matches(req.getPassword(), user.getPassword());
@@ -104,6 +125,12 @@ public class Auth {
         UserEntity user = uOpt.get();
         if (user.getStatus() == null || user.getStatus() == 0) {
             return ResponseEntity.status(403).body("Account inactive");
+        }
+
+        if (user.getCompanyId() == null || companyRepository.findById(user.getCompanyId())
+                .map(company -> company.getDeletedAt() != null || Integer.valueOf(0).equals(company.getStatus()))
+                .orElse(true)) {
+            return ResponseEntity.status(403).body("Công ty không còn hoạt động");
         }
 
         if (!user.canAccessAdminArea()) {
@@ -163,23 +190,31 @@ public class Auth {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
+    @Transactional
+    public ResponseEntity<?> register(@RequestBody RegisterRequest req, HttpServletRequest httpReq) {
         if (req == null || isBlank(req.getCompanyName()) || isBlank(req.getTaxcode())
                 || isBlank(req.getAddress()) || isBlank(req.getEmail())) {
             return ResponseEntity.badRequest().body("Vui lòng nhập đầy đủ thông tin đăng ký");
         }
 
-        String email = req.getEmail().trim();
-        String taxcode = req.getTaxcode().trim();
+        String email = req.getEmail().trim().toLowerCase();
+        String taxcode = normalizeTaxcode(req.getTaxcode());
 
         if (companyRepository.existsByTaxcode(taxcode)) {
             return ResponseEntity.status(400).body("Mã số thuế đã được sử dụng");
         }
-        if (companyRegistrationRequestRepository.existsByTaxcodeAndStatus(taxcode, 0)) {
-            return ResponseEntity.status(400).body("Hồ sơ đăng ký với mã số thuế này đang chờ duyệt");
+        CompanyRegistrationRequestEntity request = companyRegistrationRequestRepository
+                .findFirstByTaxcodeAndStatusOrderByIdDesc(taxcode, 0).orElse(null);
+        if (request == null) {
+            request = new CompanyRegistrationRequestEntity();
+            request.setStatus(0);
+            request.setChallengeId(UUID.randomUUID().toString().replace("-", ""));
+        } else if (request.getOtpExpiresAt() != null
+                && request.getOtpExpiresAt().isAfter(LocalDateTime.now())
+                && email.equalsIgnoreCase(request.getEmail())) {
+            return ResponseEntity.ok(registerResponse(request));
         }
 
-        CompanyRegistrationRequestEntity request = new CompanyRegistrationRequestEntity();
         request.setCompanyName(req.getCompanyName().trim());
         request.setTaxcode(taxcode);
         request.setAddress(req.getAddress().trim());
@@ -187,12 +222,146 @@ public class Auth {
         request.setPhone(trimToNull(req.getPhone()));
         request.setContactName(trimToNull(req.getContactName()));
         request.setStatus(0);
+        request.setCompanyId(null);
+        request.setEmailVerifiedAt(null);
+        issueOtp(request, httpReq);
         request = companyRegistrationRequestRepository.save(request);
 
         Map<String, Object> resp = new HashMap<>();
-        resp.put("message", "Đăng ký thành công. Hồ sơ đang chờ quản trị viên duyệt.");
-        resp.put("requestId", request.getId());
+        resp.put("message", "Đã tiếp nhận thông tin. Mã xác thực đã được đưa vào hàng đợi gửi email.");
+        resp.put("requestId", request.getChallengeId());
+        resp.put("expiresAt", request.getOtpExpiresAt());
+        resp.put("resendAvailableAt", request.getResendAvailableAt());
         return ResponseEntity.ok(resp);
+    }
+
+    @PostMapping("/register/verify-otp")
+    @Transactional
+    public ResponseEntity<?> verifyRegistrationOtp(@RequestBody VerifyOtpRequest req) {
+        if (req == null || isBlank(req.getRequestId()) || isBlank(req.getOtp())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Thiếu mã xác thực hoặc phiên đăng ký"));
+        }
+        CompanyRegistrationRequestEntity request = companyRegistrationRequestRepository
+                .lockByChallengeId(req.getRequestId().trim()).orElse(null);
+        if (request == null) return ResponseEntity.status(404).body(Map.of("message", "Phiên đăng ký không tồn tại"));
+        if (Integer.valueOf(1).equals(request.getStatus())) {
+            return ResponseEntity.ok(Map.of("message", "Tài khoản đã được tạo", "companyId", request.getCompanyId()));
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (!Integer.valueOf(0).equals(request.getStatus()) || request.getOtpExpiresAt() == null
+                || request.getOtpExpiresAt().isBefore(now) || request.getOtpHash() == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Mã xác thực đã hết hạn, vui lòng gửi lại mã mới"));
+        }
+        int attempts = request.getOtpAttempts() != null ? request.getOtpAttempts() : 0;
+        if (attempts >= OTP_MAX_ATTEMPTS) {
+            return ResponseEntity.status(429).body(Map.of("message", "Bạn đã nhập sai quá số lần cho phép"));
+        }
+        String expected = otpHash(req.getOtp().trim(), request);
+        if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), request.getOtpHash().getBytes(StandardCharsets.UTF_8))) {
+            request.setOtpAttempts(attempts + 1);
+            companyRegistrationRequestRepository.saveAndFlush(request);
+            return ResponseEntity.badRequest().body(Map.of("message", "Mã xác thực không đúng"));
+        }
+
+        CompanyService.RegistrationCompletion completion = companyService.completeRegistration(request, now);
+        return ResponseEntity.ok(Map.of(
+                "message", "Xác thực thành công. Tài khoản quản trị đã được tạo.",
+                "companyId", completion.company().getId(),
+                "username", completion.username() == null ? "" : completion.username()
+        ));
+    }
+
+    @PostMapping("/register/resend-otp")
+    @Transactional
+    public ResponseEntity<?> resendRegistrationOtp(@RequestBody ResendOtpRequest req, HttpServletRequest httpReq) {
+        if (req == null || isBlank(req.getRequestId())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Thiếu phiên đăng ký"));
+        }
+        CompanyRegistrationRequestEntity request = companyRegistrationRequestRepository
+                .lockByChallengeId(req.getRequestId().trim()).orElse(null);
+        if (request == null) return ResponseEntity.status(404).body(Map.of("message", "Phiên đăng ký không tồn tại"));
+        if (Integer.valueOf(1).equals(request.getStatus())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tài khoản đã được tạo"));
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (request.getResendAvailableAt() != null && request.getResendAvailableAt().isAfter(now)) {
+            return ResponseEntity.status(429).body(Map.of("message", "Vui lòng chờ trước khi gửi lại mã", "resendAvailableAt", request.getResendAvailableAt()));
+        }
+        if (request.getOtpAttempts() != null && request.getOtpAttempts() >= OTP_MAX_ATTEMPTS) {
+            return ResponseEntity.status(429).body(Map.of("message", "Phiên đăng ký đã vượt quá số lần nhập mã; vui lòng đăng ký lại"));
+        }
+        issueOtp(request, httpReq);
+        companyRegistrationRequestRepository.save(request);
+        return ResponseEntity.ok(registerResponse(request));
+    }
+
+    private Map<String, Object> registerResponse(CompanyRegistrationRequestEntity request) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("message", "Mã xác thực đã được đưa vào hàng đợi gửi email");
+        response.put("requestId", request.getChallengeId());
+        response.put("expiresAt", request.getOtpExpiresAt());
+        response.put("resendAvailableAt", request.getResendAvailableAt());
+        return response;
+    }
+
+    private void issueOtp(CompanyRegistrationRequestEntity request, HttpServletRequest httpReq) {
+        if (registrationOtpSecret == null || registrationOtpSecret.isBlank()) {
+            throw new IllegalStateException("APP_REGISTRATION_OTP_SECRET chưa được cấu hình");
+        }
+        if (registrationOtpSecret.length() < 32) {
+            throw new IllegalStateException("APP_REGISTRATION_OTP_SECRET phải có ít nhất 32 ký tự");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        String requestIp = ClientIpUtil.resolve(httpReq);
+        if (requestIp != null && !requestIp.isBlank()
+                && companyRegistrationRequestRepository.countByLastRequestIpAndOtpSentAtAfter(
+                requestIp, now.minusHours(1)) >= OTP_MAX_REQUESTS_PER_HOUR * 2L) {
+            throw new IllegalStateException("Địa chỉ IP đã yêu cầu quá nhiều mã xác thực trong một giờ");
+        }
+        if (request.getOtpWindowStartedAt() == null
+                || request.getOtpWindowStartedAt().plusHours(1).isBefore(now)) {
+            request.setOtpWindowStartedAt(now);
+            request.setOtpRequestCount(0);
+        }
+        int requestCount = request.getOtpRequestCount() == null ? 0 : request.getOtpRequestCount();
+        if (requestCount >= OTP_MAX_REQUESTS_PER_HOUR) {
+            throw new IllegalStateException("Phiên đăng ký đã yêu cầu quá nhiều mã xác thực trong một giờ");
+        }
+        request.setOtpRequestCount(requestCount + 1);
+        String otp = String.format("%06d", new java.security.SecureRandom().nextInt(1_000_000));
+        int generation = request.getOtpGeneration() == null ? 1 : request.getOtpGeneration() + 1;
+        request.setOtpGeneration(generation);
+        request.setOtpHash(otpHash(otp, request));
+        request.setOtpSentAt(now);
+        request.setOtpExpiresAt(now.plusMinutes(OTP_EXPIRY_MINUTES));
+        request.setResendAvailableAt(now.plusSeconds(OTP_RESEND_COOLDOWN_SECONDS));
+        request.setLastRequestIp(requestIp);
+
+        Map<String, String> variables = new HashMap<>();
+        variables.put("NAME", request.getCompanyName());
+        variables.put("OTP", otp);
+        variables.put("EXPIRE_MINUTES", String.valueOf(OTP_EXPIRY_MINUTES));
+        variables.put("REQUEST_ID", request.getChallengeId());
+        variables.put("OTP_GENERATION", String.valueOf(generation));
+        MailJobMessage message = new MailJobMessage("REGISTER_OTP_MAIL", 1L,
+                request.getEmail(), request.getCompanyName(), variables);
+        mailQueueService.enqueue(message);
+    }
+
+    private String otpHash(String otp, CompanyRegistrationRequestEntity request) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(registrationOtpSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String data = request.getChallengeId() + "|" + request.getEmail().trim().toLowerCase()
+                    + "|REGISTER_EMAIL|" + (request.getOtpGeneration() == null ? 0 : request.getOtpGeneration()) + "|" + otp;
+            return java.util.HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("Không thể tạo mã xác thực", e);
+        }
+    }
+
+    private String normalizeTaxcode(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", "").toUpperCase();
     }
 
     @GetMapping("/tax-code-lookup/{taxCode}")
@@ -379,6 +548,21 @@ public class Auth {
         public void setUsername(String username) { this.username = username; }
         public String getEmail() { return email; }
         public void setEmail(String email) { this.email = email; }
+    }
+
+    public static class VerifyOtpRequest {
+        private String requestId;
+        private String otp;
+        public String getRequestId() { return requestId; }
+        public void setRequestId(String requestId) { this.requestId = requestId; }
+        public String getOtp() { return otp; }
+        public void setOtp(String otp) { this.otp = otp; }
+    }
+
+    public static class ResendOtpRequest {
+        private String requestId;
+        public String getRequestId() { return requestId; }
+        public void setRequestId(String requestId) { this.requestId = requestId; }
     }
 
     public static class ResetPasswordRequest {

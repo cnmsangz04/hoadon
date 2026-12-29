@@ -17,6 +17,23 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.security.cert.X509Certificate;
+import java.security.cert.CertificateExpiredException;
+import java.security.cert.CertificateNotYetValidException;
+import javax.xml.crypto.dsig.XMLSignature;
+import javax.xml.crypto.dsig.XMLSignatureFactory;
+import javax.xml.crypto.dsig.dom.DOMValidateContext;
+import javax.xml.crypto.dsig.keyinfo.KeyInfo;
+import javax.xml.crypto.dsig.keyinfo.X509Data;
+import javax.xml.crypto.XMLStructure;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.xml.sax.InputSource;
+import java.io.StringReader;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api")
@@ -70,7 +87,13 @@ public class PasignerHashController {
         }
 
         HashInvoiceEntity item = opt.get();
+        if (item.getExpiresAt() != null && item.getExpiresAt().isBefore(LocalDateTime.now()) || item.getConsumedAt() != null) {
+            return jsonResponse(410, Map.of("status", 410, "message", "Hash code expired"));
+        }
         CompanyEntity company = companyRepository.findById(item.getCompanyId()).orElse(null);
+        if (company == null || company.getDeletedAt() != null || Integer.valueOf(0).equals(company.getStatus())) {
+            return jsonResponse(403, Map.of("status", 403, "message", "Company is inactive"));
+        }
         List<Map<String, Object>> data = new ArrayList<>();
 
         if ("DKSD".equals(item.getType())) {
@@ -132,7 +155,13 @@ public class PasignerHashController {
             return jsonResponse(404, Map.of("status", 404, "message", "Hash code not found in server"));
         }
 
-        HashInvoiceEntity item = opt.get();
+        HashInvoiceEntity item = hashInvoiceRepository.lockByHash(hash).orElse(null);
+        if (item == null) {
+            return jsonResponse(404, Map.of("status", 404, "message", "Hash code not found in server"));
+        }
+        if (item.getExpiresAt() != null && item.getExpiresAt().isBefore(LocalDateTime.now()) || item.getConsumedAt() != null) {
+            return jsonResponse(410, Map.of("status", 410, "message", "Hash code expired"));
+        }
         int signed = 0;
         for (SignedXmlEntry entry : signedXmlEntries(req.path("invs"))) {
             Long id = entry.id();
@@ -142,9 +171,11 @@ public class PasignerHashController {
             if ("DKSD".equals(item.getType())) {
                 RegisterInvoiceEntity register = registerInvoiceRepository.findById(id).orElse(null);
                 if (register == null || !Objects.equals(register.getCompanyId(), item.getCompanyId())) continue;
-                if (!isSignedRegisterXml(signedXml)) continue;
-                String cert = req.has("certificate") ? req.get("certificate").toString() : resolveCompanyName(item.getCompanyId());
-                if (registerInvoiceService.attachSignedXml(id, signedXml, cert).isPresent()) signed++;
+                CompanyEntity company = companyRepository.findById(item.getCompanyId()).orElse(null);
+                if (company == null || (Integer.valueOf(2).equals(company.getStatus()) && !Integer.valueOf(1).equals(register.getDeclarationType()))) continue;
+                if (register.getStatus() != null && register.getStatus() != 0) continue;
+                if (!isValidSignedRegisterXml(signedXml, company, register, item)) continue;
+                if (registerInvoiceService.attachSignedXml(id, signedXml, "X509").isPresent()) signed++;
             } else if ("TBSS".equals(item.getType())) {
                 ErrorMessageEntity message = errorMessageRepository.findById(id).orElse(null);
                 if (message == null || !Objects.equals(message.getCompanyId(), item.getCompanyId())) continue;
@@ -176,6 +207,8 @@ public class PasignerHashController {
         if (signed == 0) {
             return jsonResponse(500, Map.of("status", 500, "message", "Error"));
         }
+        item.setConsumedAt(LocalDateTime.now());
+        item.setUpdatedAt(LocalDateTime.now());
         hashInvoiceRepository.delete(item);
         return jsonResponse(200, Map.of("status", 200, "message", "Successful!", "numOfSigned", signed));
     }
@@ -308,8 +341,88 @@ public class PasignerHashController {
         return xml != null && xml.contains("<HDon") && xml.contains("<Signature");
     }
 
-    private boolean isSignedRegisterXml(String xml) {
-        return xml != null && xml.contains("<TKhai") && xml.contains("<Signature");
+    private boolean isValidSignedRegisterXml(String xml, CompanyEntity company,
+                                             RegisterInvoiceEntity register, HashInvoiceEntity hash) {
+        if (xml == null || xml.length() > 10 * 1024 * 1024 || company == null || register == null) return false;
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            setXmlFeature(factory, "http://apache.org/xml/features/disallow-doctype-decl", true);
+            setXmlFeature(factory, "http://xml.org/sax/features/external-general-entities", false);
+            setXmlFeature(factory, "http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            Document document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+            if (document.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature").getLength() != 1
+                    || document.getElementsByTagNameNS("*", "TKhai").getLength() == 0) return false;
+            if (!document.getDocumentElement().getTextContent().contains(company.getTaxcode())) return false;
+            if (register.getIdAttr() != null && !document.getDocumentElement().getTextContent().contains(register.getIdAttr())) return false;
+            if (hasDuplicateIds(document)) return false;
+
+            X509Certificate certificate = extractCertificate(document);
+            if (certificate == null) return false;
+            certificate.checkValidity();
+            String taxcode = taxcodeFromCertificate(certificate);
+            if (taxcode == null || !normalizeTaxcode(taxcode).equals(normalizeTaxcode(company.getTaxcode()))) return false;
+
+            Node signatureNode = document.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature").item(0);
+            DOMValidateContext context = new DOMValidateContext(certificate.getPublicKey(), signatureNode);
+            context.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
+            XMLSignature signature = XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(context);
+            return signature.validate(context);
+        } catch (CertificateExpiredException | CertificateNotYetValidException e) {
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private X509Certificate extractCertificate(Document document) {
+        try {
+            Node signatureNode = document.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature").item(0);
+            XMLSignature signature = XMLSignatureFactory.getInstance("DOM")
+                    .unmarshalXMLSignature(new DOMValidateContext(new javax.xml.crypto.KeySelector() {
+                        public javax.xml.crypto.KeySelectorResult select(javax.xml.crypto.dsig.keyinfo.KeyInfo keyInfo,
+                                javax.xml.crypto.KeySelector.Purpose purpose, javax.xml.crypto.AlgorithmMethod method,
+                                javax.xml.crypto.XMLCryptoContext context) { return null; }
+                    }, signatureNode));
+            KeyInfo keyInfo = signature.getKeyInfo();
+            if (keyInfo == null) return null;
+            for (XMLStructure structure : keyInfo.getContent()) {
+                if (structure instanceof X509Data data) {
+                    for (Object value : data.getContent()) {
+                        if (value instanceof X509Certificate cert) return cert;
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private boolean hasDuplicateIds(Document document) {
+        Set<String> ids = new HashSet<>();
+        var nodes = document.getElementsByTagName("*");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            if (!(nodes.item(i) instanceof Element element)) continue;
+            for (String name : new String[]{"Id", "ID", "id"}) {
+                if (element.hasAttribute(name) && !ids.add(element.getAttribute(name))) return true;
+            }
+        }
+        return false;
+    }
+
+    private String taxcodeFromCertificate(X509Certificate certificate) {
+        String subject = certificate.getSubjectX500Principal().getName();
+        Matcher matcher = Pattern.compile("(?<!\\d)(\\d{10}(?:-\\d{3})?|\\d{12})(?!\\d)").matcher(subject);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    private String normalizeTaxcode(String value) {
+        return value == null ? "" : value.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+    }
+
+    private void setXmlFeature(DocumentBuilderFactory factory, String feature, boolean value) {
+        try { factory.setFeature(feature, value); } catch (Exception ignored) { }
     }
 
     private boolean isSignedErrorMessageXml(String xml) {

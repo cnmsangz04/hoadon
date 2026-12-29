@@ -12,4 +12,6 @@ public interface BuyInvoiceRepository
     Optional<BuyInvoiceEntity> findFirstByCompanyIdAndStatusOrderByIdDesc(Long companyId, Integer status);
 
     Optional<BuyInvoiceEntity> findFirstByCompanyIdOrderByIdDesc(Long companyId);
+
+    boolean existsByCompanyId(Long companyId);
 }

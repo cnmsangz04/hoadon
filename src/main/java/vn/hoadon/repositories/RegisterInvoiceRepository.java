@@ -41,5 +41,7 @@ public interface RegisterInvoiceRepository extends JpaRepository<RegisterInvoice
 
     List<RegisterInvoiceEntity> findByCode(String code);
 
+    void deleteByCompanyId(Long companyId);
+
     Optional<RegisterInvoiceEntity> findFirstByCodeAndCompanyIdOrderByIdDesc(String code, Long companyId);
 }

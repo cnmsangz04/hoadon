@@ -11,8 +11,10 @@ import org.springframework.stereotype.Component;
 import vn.hoadon.entity.MailJobEntity;
 import vn.hoadon.messaging.MailJobMessage;
 import vn.hoadon.repositories.MailJobRepository;
+import vn.hoadon.repositories.CompanyRegistrationRequestRepository;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Bộ xử lý hàng đợi mail trong cơ sở dữ liệu.
@@ -31,6 +33,7 @@ public class DbMailQueueWorker {
     @Autowired private MailJobRepository mailJobRepository;
     @Autowired private MailWorker mailWorker;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private CompanyRegistrationRequestRepository registrationRepository;
 
     @Value("${mail.queue.max-retries:3}")
     private int maxAttempts;
@@ -66,6 +69,8 @@ public class DbMailQueueWorker {
         try {
             // 2. Đọc dữ liệu JSON của job.
             MailJobMessage msg = objectMapper.readValue(job.getPayload(), MailJobMessage.class);
+
+            validateOtpJob(msg);
 
             // 3. Gửi mail đồng bộ trong thread scheduler.
             mailWorker.processSync(msg);
@@ -105,6 +110,20 @@ public class DbMailQueueWorker {
                 mailJobRepository.save(job);
                 log.info("[MailQueue] Job {} will retry in 60s (attempt {}/{})", job.getId(), job.getAttempts(), maxAttempts);
             }
+        }
+    }
+
+    private void validateOtpJob(MailJobMessage msg) {
+        if (msg == null || !"REGISTER_OTP_MAIL".equals(msg.getTemplateKey())) return;
+        Map<String, String> variables = msg.getVariables();
+        String challengeId = variables == null ? null : variables.get("REQUEST_ID");
+        String generationText = variables == null ? null : variables.get("OTP_GENERATION");
+        if (challengeId == null || generationText == null) throw new IllegalStateException("OTP job thiếu phiên đăng ký");
+        var request = registrationRepository.findFirstByChallengeId(challengeId).orElse(null);
+        if (request == null || !Integer.valueOf(0).equals(request.getStatus())
+                || request.getOtpExpiresAt() == null || request.getOtpExpiresAt().isBefore(java.time.LocalDateTime.now())
+                || !String.valueOf(request.getOtpGeneration()).equals(generationText)) {
+            throw new IllegalStateException("OTP job đã hết hiệu lực");
         }
     }
 

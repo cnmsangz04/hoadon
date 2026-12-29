@@ -455,7 +455,6 @@ export default {
           return
         }
         const purchase = data?.purchase || {}
-        this.applyCompanyStatus(purchase)
         this.$toastr && this.$toastr.success(data?.message || 'Thanh toán thành công')
         this.$refs.paymentModal.hide()
         this.purchaseList.current_page = 1
@@ -479,7 +478,6 @@ export default {
           return
         }
         const purchase = data?.purchase || {}
-        this.applyCompanyStatus(purchase)
         this.$toastr && this.$toastr.success(data?.message || 'Thanh toán thành công')
         this.purchaseList.current_page = 1
         await this.loadPurchases()
@@ -572,7 +570,6 @@ export default {
         this.upsertPurchaseRow(data)
 
         if (data.paymentStatus === 'SUCCESS') {
-          this.applyCompanyStatus(data)
           this.resetPaymentWaiting()
           this.$refs.paymentModal && this.$refs.paymentModal.hide()
           this.$toastr && this.$toastr.success('Thanh toán thành công. Hạn mức hóa đơn đã được cập nhật.')
@@ -605,16 +602,6 @@ export default {
         this.$set(this.purchases, index, { ...this.purchases[index], ...purchase })
       } else {
         this.purchases.unshift(purchase)
-      }
-    },
-    applyCompanyStatus(purchase) {
-      if (!purchase || purchase.companyStatus == null) return
-      localStorage.setItem('company-status', String(purchase.companyStatus))
-      if (this.$app) {
-        this.$app.info.company = {
-          ...(this.$app.info.company || {}),
-          status: purchase.companyStatus,
-        }
       }
     },
     openCheckoutUrl() {
@@ -652,14 +639,7 @@ export default {
           : `Thanh toán ${gateway} chưa thành công`)
 
       if (status === 'success') {
-        localStorage.setItem('company-status', '1')
-        if (this.$app) {
-          this.$app.info.company = {
-            ...(this.$app.info.company || {}),
-            status: 1,
-          }
-        }
-        this.$toastr && this.$toastr.success(message)
+        this.$toastr && this.$toastr.success(`${message}. ${this.$t('onboarding.serverStatusUsed')}`)
       } else if (status === 'pending') {
         this.$toastr && this.$toastr.warning(message)
       } else {

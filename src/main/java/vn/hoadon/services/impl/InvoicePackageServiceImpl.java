@@ -211,6 +211,9 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
         }
         CompanyEntity company = companyRepository.findById(purchase.getCompanyId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy công ty"));
+        if (!Integer.valueOf(1).equals(company.getStatus())) {
+            throw new IllegalArgumentException("Doanh nghiệp phải được cơ quan thuế xác nhận trước khi mua gói hóa đơn");
+        }
 
         InvoicePackagePurchaseEntity retryPurchase = retryPurchaseFrom(purchase, method);
         if (isMomoPaymentMethod(method)) {
@@ -348,6 +351,9 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
 
         CompanyEntity company = companyRepository.findById(user.getCompanyId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy công ty"));
+        if (!Integer.valueOf(1).equals(company.getStatus())) {
+            throw new IllegalArgumentException("Doanh nghiệp phải được cơ quan thuế xác nhận trước khi mua gói hóa đơn");
+        }
         return new PurchaseContext(invoicePackage, company, user, normalizePaymentMethod(paymentMethod));
     }
 
@@ -859,11 +865,6 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
                 purchase.getPaymentCode(),
                 historyNote
         );
-
-        if (Integer.valueOf(2).equals(company.getStatus())) {
-            company.setStatus(1);
-            companyRepository.save(company);
-        }
 
         enqueuePurchaseMail(purchase, buyInvoice, company, user);
         return dtoWithInvoiceState(purchase, company);

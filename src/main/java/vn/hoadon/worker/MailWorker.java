@@ -16,6 +16,7 @@ import vn.hoadon.messaging.MailJobMessage;
 import vn.hoadon.repositories.MailServerRepository;
 import vn.hoadon.repositories.MailTemplateRepository;
 import vn.hoadon.util.SystemMail;
+import vn.hoadon.util.AesEncryptor;
 
 import java.util.Base64;
 import java.util.Map;
@@ -27,7 +28,7 @@ import java.util.Optional;
  * Thứ tự xác định cấu hình gửi:
  *   1. Cấu hình mail_servers riêng của công ty.
  *   2. Cấu hình JavaMailSender trong application.properties nếu có.
- *   3. Bỏ qua job nếu không có cấu hình gửi mail.
+ *   3. Ném lỗi để queue retry/failed nếu không có cấu hình gửi mail.
  *
  * Thứ tự xác định mẫu email:
  *   1. Template riêng của công ty theo key và companyId.
@@ -48,6 +49,7 @@ public class MailWorker {
     @Autowired private MailTemplateRepository mailTemplateRepository;
     @Autowired private MailServerRepository mailServerRepository;
     @Autowired private MailServerController mailServerController;
+    @Autowired private AesEncryptor aesEncryptor;
 
     /**
      * Gửi mail đồng bộ để DbMailQueueWorker cập nhật trạng thái job trong cơ sở dữ liệu.
@@ -58,13 +60,13 @@ public class MailWorker {
             Long senderCompanyId = resolveSenderCompanyId(job);
             ResolvedSender rs = resolveSender(senderCompanyId);
             if (rs == null) {
-                log.warn("[MailWorker] No mail sender available for companyId={}. Skipping.", senderCompanyId);
-                return;
+                throw new IllegalStateException("Chưa cấu hình máy chủ gửi mail cho company_id=" + senderCompanyId);
             }
 
+            Map<String, String> variables = escapeUserVariables(decryptSensitiveVariables(job));
             ResolvedTemplate tpl = resolveTemplate(job);
-            String subject = interpolate(tpl.subject, job.getVariables());
-            String body = interpolate(tpl.body, job.getVariables());
+            String subject = interpolate(tpl.subject, variables);
+            String body = interpolate(tpl.body, variables);
 
             MailAttachment attachment = resolveAttachment(job);
             sendHtmlMail(rs, job.getToEmail(), job.getToName(), subject, body, attachment);
@@ -116,7 +118,9 @@ public class MailWorker {
             }
         }
 
-        MailTemplateEntity sysTpl = mailTemplateRepository.findSystemByKey(key);
+        MailTemplateEntity sysTpl = SystemMail.usesCompanyOne(key)
+                ? mailTemplateRepository.findSystemByKeyAndCompanyId(key, 1)
+                : mailTemplateRepository.findSystemByKey(key);
         if (sysTpl != null && sysTpl.getStatus() != null && sysTpl.getStatus() == 1) {
             return new ResolvedTemplate(sysTpl.getTitle(), sysTpl.getContent());
         }
@@ -145,6 +149,28 @@ public class MailWorker {
         }
         fb.append("</div>");
         return new ResolvedTemplate("Thông báo từ hệ thống hóa đơn", fb.toString());
+    }
+
+    private Map<String, String> decryptSensitiveVariables(MailJobMessage job) {
+        Map<String, String> variables = job.getVariables() == null
+                ? new java.util.HashMap<>() : new java.util.HashMap<>(job.getVariables());
+        if (!"REGISTER_OTP_MAIL".equals(job.getTemplateKey())
+                && !"LOGIN_INFO_MAIL".equals(job.getTemplateKey())) return variables;
+        for (String key : new String[]{"OTP", "PASSWORD"}) {
+            String value = variables.get(key);
+            if (value != null && value.startsWith("ENC:")) {
+                variables.put(key, aesEncryptor.decrypt(value.substring(4)));
+            }
+        }
+        return variables;
+    }
+
+    private Map<String, String> escapeUserVariables(Map<String, String> source) {
+        Map<String, String> variables = new java.util.HashMap<>(source);
+        for (String key : new String[]{"NAME", "COMPANY", "CUS_NAME", "CUS_COM_NAME", "USERNAME", "OTP", "PASSWORD"}) {
+            if (variables.containsKey(key)) variables.put(key, esc(variables.get(key)));
+        }
+        return variables;
     }
 
     // Thay biến trong template.

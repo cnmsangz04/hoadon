@@ -290,12 +290,20 @@ public class RegisterInvoiceController extends BaseController {
             return ResponseEntity.badRequest().build();
         }
         RegisterInvoiceEntity entity = new RegisterInvoiceEntity();
+        CompanyEntity company = companyRepository.findById(user.getCompanyId()).orElse(null);
+        if (company == null || company.getDeletedAt() != null || Integer.valueOf(0).equals(company.getStatus())) {
+            return ResponseEntity.status(403).build();
+        }
+        if (Integer.valueOf(2).equals(company.getStatus()) && !Integer.valueOf(1).equals(req.getDeclarationType() == null ? 1 : req.getDeclarationType())) {
+            return ResponseEntity.badRequest().body(null);
+        }
         entity.setCompanyId(user.getCompanyId());
         entity.setUserId(user.getId());
         entity.setDeclarationCode(null);
         entity.setIdAttr(UUID.randomUUID().toString().replace("-", "").toUpperCase());
         entity.setCode(null);
-        entity.setDeclarationType(req.getDeclarationType() != null ? req.getDeclarationType() : 1);
+        entity.setDeclarationType(Integer.valueOf(2).equals(company.getStatus()) ? 1
+                : (req.getDeclarationType() != null ? req.getDeclarationType() : 1));
         entity.setFormPattern(req.getFormPattern() != null ? req.getFormPattern() : "01/ĐKTĐ-HĐĐT");
         entity.setDeclarationDate(parseDate(req.getDeclarationDate(), LocalDate.now()));
         entity.setCreatePlace(req.getCreatePlace());
@@ -312,7 +320,7 @@ public class RegisterInvoiceController extends BaseController {
         entity.setDependentUnits(toStringList(req.getDependentUnits()));
         entity.setAuthorizedLookupUnits(toStringList(req.getAuthorizedLookupUnits()));
         entity.setIntegratedDocuments(toStringList(req.getIntegratedDocuments()));
-        entity.setStatus(req.getStatus() != null ? req.getStatus() : 0);
+        entity.setStatus(0);
         RegisterInvoiceEntity created = service.create(entity);
         return ResponseEntity.created(URI.create("/v1/register-invoices/" + created.getId())).body(created);
     }
@@ -331,6 +339,9 @@ public class RegisterInvoiceController extends BaseController {
         RegisterInvoiceEntity existing = existingOpt.get();
         if (!user.getCompanyId().equals(existing.getCompanyId())) {
             return ResponseEntity.status(403).build();
+        }
+        if (existing.getStatus() != null && existing.getStatus() != 0) {
+            return ResponseEntity.badRequest().build();
         }
         RegisterInvoiceEntity patch = new RegisterInvoiceEntity();
         patch.setCompanyId(existing.getCompanyId());
@@ -356,7 +367,7 @@ public class RegisterInvoiceController extends BaseController {
         patch.setIntegratedDocuments(req.getIntegratedDocuments() != null ? toStringList(req.getIntegratedDocuments()) : existing.getIntegratedDocuments());
         patch.setSignedXml(existing.getSignedXml());
         patch.setSignatureInfo(existing.getSignatureInfo());
-        patch.setStatus(req.getStatus() != null ? req.getStatus() : existing.getStatus());
+        patch.setStatus(existing.getStatus());
         Optional<RegisterInvoiceEntity> updated = service.update(id, patch);
         return updated.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
@@ -376,10 +387,16 @@ public class RegisterInvoiceController extends BaseController {
                 return ResponseEntity.status(403).build();
             }
         }
+        CompanyEntity company = companyRepository.findById(entity.getCompanyId()).orElse(null);
+        if (company == null || (Integer.valueOf(2).equals(company.getStatus()) && !Integer.valueOf(1).equals(entity.getDeclarationType()))) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tờ khai không thuộc luồng đăng ký lần đầu hợp lệ"));
+        }
+        if (entity.getStatus() == null || entity.getStatus() != 1) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tờ khai chưa được ký hợp lệ"));
+        }
         if (entity.getSignedXml() == null || entity.getSignedXml().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        CompanyEntity company = companyRepository.findById(entity.getCompanyId()).orElse(null);
         String taxCode = company != null ? company.getTaxcode() : null;
         PatvanPostResult patvanResult;
         try {
@@ -851,6 +868,7 @@ public class RegisterInvoiceController extends BaseController {
         hash.setIdAttr(documentId);
         hash.setSignBy("NNT");
         hash.setType("DKSD");
+        hash.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(10));
         hashInvoiceRepository.save(hash);
 
         Map<String, Object> resp = new LinkedHashMap<>();

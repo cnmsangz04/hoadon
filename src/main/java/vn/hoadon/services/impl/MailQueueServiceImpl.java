@@ -12,6 +12,7 @@ import vn.hoadon.repositories.MailJobRepository;
 import vn.hoadon.repositories.MailTemplateRepository;
 import vn.hoadon.services.MailQueueService;
 import vn.hoadon.util.SystemMail;
+import vn.hoadon.util.AesEncryptor;
 
 import java.util.Map;
 
@@ -27,19 +28,29 @@ public class MailQueueServiceImpl implements MailQueueService {
     @Autowired private MailJobRepository mailJobRepository;
     @Autowired private MailTemplateRepository mailTemplateRepository;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private AesEncryptor aesEncryptor;
 
     @Override
     public void enqueue(MailJobMessage message) {
         try {
+            if (message == null || message.getTemplateKey() == null || message.getToEmail() == null) {
+                throw new IllegalArgumentException("Thiếu dữ liệu email");
+            }
             Long jobCompanyId = resolveJobCompanyId(message);
             if (message != null && SystemMail.usesCompanyOne(message.getTemplateKey())) {
                 message.setCompanyId(jobCompanyId);
             }
-            String payload = objectMapper.writeValueAsString(message);
+            if (SystemMail.usesCompanyOne(message.getTemplateKey()) && resolveTemplate(message) == null) {
+                throw new IllegalStateException("Chưa cấu hình template email " + message.getTemplateKey()
+                        + " đang hoạt động cho company_id=1");
+            }
+            MailJobMessage storedMessage = copyMessage(message);
+            protectSensitiveVariables(storedMessage);
+            String payload = objectMapper.writeValueAsString(storedMessage);
             long now = System.currentTimeMillis();
             MailJobEntity job = new MailJobEntity();
             job.setPayload(payload);
-            job.setInvoiceId(message.getInvoiceId());
+            job.setInvoiceId(storedMessage.getInvoiceId());
             job.setCompanyId(jobCompanyId);
             job.setTemplateKey(message.getTemplateKey());
             job.setToEmail(message.getToEmail());
@@ -106,10 +117,35 @@ public class MailQueueServiceImpl implements MailQueueService {
             }
         }
 
-        MailTemplateEntity sysTpl = mailTemplateRepository.findSystemByKey(message.getTemplateKey());
+        MailTemplateEntity sysTpl = SystemMail.usesCompanyOne(message.getTemplateKey())
+                ? mailTemplateRepository.findSystemByKeyAndCompanyId(message.getTemplateKey(), 1)
+                : mailTemplateRepository.findSystemByKey(message.getTemplateKey());
         if (sysTpl != null && sysTpl.getStatus() != null && sysTpl.getStatus() == 1) {
             return sysTpl;
         }
         return null;
+    }
+
+    private MailJobMessage copyMessage(MailJobMessage source) {
+        MailJobMessage copy = new MailJobMessage();
+        copy.setTemplateKey(source.getTemplateKey());
+        copy.setCompanyId(source.getCompanyId());
+        copy.setInvoiceId(source.getInvoiceId());
+        copy.setToEmail(source.getToEmail());
+        copy.setToName(source.getToName());
+        copy.setVariables(source.getVariables() == null ? null : new java.util.HashMap<>(source.getVariables()));
+        return copy;
+    }
+
+    private void protectSensitiveVariables(MailJobMessage message) {
+        if (!"REGISTER_OTP_MAIL".equals(message.getTemplateKey())
+                && !"LOGIN_INFO_MAIL".equals(message.getTemplateKey())) return;
+        if (message.getVariables() == null) return;
+        for (String key : new String[]{"OTP", "PASSWORD"}) {
+            String value = message.getVariables().get(key);
+            if (value != null && !value.isBlank() && !value.startsWith("ENC:")) {
+                message.getVariables().put(key, "ENC:" + aesEncryptor.encrypt(value));
+            }
+        }
     }
 }

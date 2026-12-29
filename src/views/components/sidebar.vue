@@ -69,11 +69,12 @@ export default {
       isOpen: null,
       search: '',
       menuItems: [
-        { titleKey: 'home', icon: 'fas fa-home', to: '/' },
-        { titleKey: 'invoicePackages', icon: 'fas fa-box-open', to: '/invoice-packages', pendingAllowed: true },
+        { titleKey: 'home', icon: 'fas fa-home', to: '/', pendingAllowed: true },
+        { titleKey: 'invoicePackages', icon: 'fas fa-box-open', to: '/invoice-packages' },
         {
           titleKey: 'registration',
           icon: 'fas fa-file-signature',
+          pendingAllowed: true,
           children: [
             { titleKey: 'electronicInvoiceDeclaration', icon: 'fas fa-file-alt', to: '/register/invoice/list' },
           ],

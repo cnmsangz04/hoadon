@@ -10,4 +10,6 @@ public interface LoginSessionRepository extends JpaRepository<LoginSessionEntity
     Optional<LoginSessionEntity> findBySessionId(String sessionId);
     List<LoginSessionEntity> findByUserIdOrderByLastSeenAtDesc(Long userId);
     List<LoginSessionEntity> findByUserIdAndLoginTypeOrderByLastSeenAtDesc(Long userId, String loginType);
+
+    void deleteByUserIdIn(List<Long> userIds);
 }

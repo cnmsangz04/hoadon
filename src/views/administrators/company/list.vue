@@ -86,9 +86,7 @@
               <i class="fas fa-ellipsis-h"></i>
             </template>
             <b-dropdown-item v-if="canUpdateCompany" class="text-center" href="#" @click.prevent="editCompany(data.item)">Cập nhật</b-dropdown-item>
-            <b-dropdown-item v-if="canUpdateCompany" class="text-center" href="#" @click.prevent="sendAdminInfo(data.item)">Gửi thông tin</b-dropdown-item>
-            <b-dropdown-item v-if="canUpdateCompany" class="text-center text-success" href="#" @click.prevent="setCompanyStatus(data.item.id, 1)">Kích hoạt</b-dropdown-item>
-            <b-dropdown-item v-if="canUpdateCompany" class="text-center text-info" href="#" @click.prevent="setCompanyStatus(data.item.id, 2)">Chưa kích hoạt</b-dropdown-item>
+            <b-dropdown-item v-if="canUpdateCompany && Number(data.item.status) === 1" class="text-center text-info" href="#" @click.prevent="setCompanyStatus(data.item.id, 2)">{{ $t('onboarding.returnToPending') }}</b-dropdown-item>
             <b-dropdown-item v-if="canUpdateCompany" class="text-center text-warning" href="#" @click.prevent="setCompanyStatus(data.item.id, 0)">Tạm ngưng</b-dropdown-item>
           </b-dropdown>
         </template>
@@ -242,7 +240,7 @@ export default {
         { key: 'status', label: 'Trạng thái', class: 'text-center' },
         { key: 'option', label: 'Thao tác', thStyle: { width: '80px' }, thClass: 'text-center', tdClass: 'text-center align-middle' },
       ],
-      canCreateCompany: true,
+      canCreateCompany: false,
       canUpdateCompany: true,
       canDeleteCompany: true,
     }
@@ -388,17 +386,6 @@ export default {
         })
         .catch(err => {
           const message = err.response?.data?.message || 'Không thể cập nhật trạng thái công ty'
-          this.$toastr && this.$toastr.error(message)
-        })
-    },
-    sendAdminInfo(item) {
-      axios.post(`/administrator/company/${item.id}/send-credentials`)
-        .then(res => {
-          const message = res?.data?.message || 'Đã gửi thông tin tài khoản quản trị tới email'
-          this.$toastr && this.$toastr.success(message)
-        })
-        .catch(err => {
-          const message = err.response?.data?.message || 'Không thể gửi thông tin tài khoản quản trị'
           this.$toastr && this.$toastr.error(message)
         })
     },

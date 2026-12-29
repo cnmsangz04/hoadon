@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 
 import vn.hoadon.dto.company.CompanyFilterDTO;
 import vn.hoadon.entity.CompanyEntity;
+import vn.hoadon.entity.CompanyRegistrationRequestEntity;
 
 import java.util.Optional;
 
@@ -14,5 +15,8 @@ public interface CompanyService {
     Optional<CompanyEntity> findById(Long id);
     void delete(Long id);
     void updateStatus(Long id, Integer status);
-    void sendAdminCredentials(Long companyId);
+    RegistrationCompletion completeRegistration(CompanyRegistrationRequestEntity request, java.time.LocalDateTime now);
+    boolean activateAfterTaxAcceptance(Long companyId, Long registerInvoiceId);
+
+    record RegistrationCompletion(CompanyEntity company, String username) {}
 }

@@ -818,6 +818,10 @@ public class ProfileController extends BaseController {
         }
 
         vn.hoadon.entity.CompanyEntity company = companyOpt.get();
+        if (Integer.valueOf(2).equals(company.getStatus())
+                && company.getEmail() != null && !company.getEmail().equalsIgnoreCase(contactMail)) {
+            return ResponseEntity.badRequest().body("Email đăng ký đã xác thực, không thể thay đổi khi doanh nghiệp đang chờ xác nhận");
+        }
         company.setContactName(contactName);
         company.setContactMail(contactMail);
         company.setContactPhone(contactPhone);

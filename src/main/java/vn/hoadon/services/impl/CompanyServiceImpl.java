@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.hoadon.dto.company.CompanyFilterDTO;
 import vn.hoadon.entity.CompanyEntity;
+import vn.hoadon.entity.CompanyRegistrationRequestEntity;
 import vn.hoadon.entity.UserEntity;
 import vn.hoadon.messaging.MailJobMessage;
 import vn.hoadon.repositories.CompanyRepository;
@@ -27,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 @Service
 public class CompanyServiceImpl implements CompanyService {
@@ -86,15 +88,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Transactional
     public CompanyEntity saveOrUpdate(CompanyEntity company) {
         if (company.getId() == null) {
-            if (company.getPrefix() == null || company.getPrefix().isEmpty()) {
-                company.setPrefix(generatePrefix());
-            }
-            CompanyEntity savedCompany = repo.save(company);
-
-            // Tự tạo tài khoản quản trị mặc định cho công ty mới.
-            createDefaultCompanyAdmin(savedCompany);
-
-            return savedCompany;
+            throw new IllegalArgumentException("Không thể tạo công ty trực tiếp; doanh nghiệp phải hoàn tất xác thực email và tờ khai đăng ký");
         }
 
         CompanyEntity existing = repo.findById(company.getId())
@@ -103,7 +97,19 @@ public class CompanyServiceImpl implements CompanyService {
         if (company.getTaxcode() != null) existing.setTaxcode(company.getTaxcode());
         if (company.getEmail() != null) existing.setEmail(company.getEmail());
         if (company.getHotline() != null) existing.setHotline(company.getHotline());
-        if (company.getStatus() != null) existing.setStatus(company.getStatus());
+        if (company.getStatus() != null) {
+            if (Integer.valueOf(1).equals(company.getStatus())
+                    && (existing.getActivatedAt() == null || !Integer.valueOf(1).equals(existing.getStatus()))) {
+                throw new IllegalArgumentException("Chỉ được kích hoạt từ kết quả chấp nhận tờ khai đăng ký lần đầu");
+            }
+            if (Integer.valueOf(2).equals(company.getStatus()) && existing.getActivatedAt() != null) {
+                existing.setStatus(2);
+            } else if (Integer.valueOf(0).equals(company.getStatus())) {
+                existing.setStatus(0);
+            } else if (!Integer.valueOf(1).equals(company.getStatus())) {
+                throw new IllegalArgumentException("Trạng thái công ty không hợp lệ");
+            }
+        }
         if (company.getName() != null) existing.setName(company.getName());
         if (company.getAddress() != null) existing.setAddress(company.getAddress());
 
@@ -114,7 +120,22 @@ public class CompanyServiceImpl implements CompanyService {
     public void updateStatus(Long id, Integer status) {
         CompanyEntity existing = repo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Company not found"));
-        existing.setStatus(status != null && (status == 1 || status == 2) ? status : 0);
+        if (Long.valueOf(1L).equals(id)) {
+            throw new IllegalArgumentException("Không thể thay đổi trạng thái công ty hệ thống");
+        }
+        if (Integer.valueOf(1).equals(status)) {
+            if (existing.getActivatedAt() == null || !Integer.valueOf(1).equals(existing.getStatus())) {
+                throw new IllegalArgumentException("Chỉ được kích hoạt từ kết quả chấp nhận tờ khai đăng ký lần đầu");
+            }
+            return;
+        }
+        if (Integer.valueOf(2).equals(status) && existing.getActivatedAt() != null) {
+            existing.setStatus(2);
+        } else if (Integer.valueOf(0).equals(status)) {
+            existing.setStatus(0);
+        } else {
+            throw new IllegalArgumentException("Trạng thái công ty không hợp lệ");
+        }
         repo.save(existing);
     }
 
@@ -134,33 +155,6 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     public void delete(Long id) {
         repo.deleteById(id);
-    }
-
-    // Tạo tài khoản quản trị công ty.
-    private void createDefaultCompanyAdmin(CompanyEntity company) {
-        if (company == null || company.getId() == null) return;
-
-        if (findCompanyAdmin(company.getId()).isPresent()) {
-            return;
-        }
-
-        // Tạo thông tin user.
-        UserEntity user = new UserEntity();
-        user.setCompanyId(company.getId());
-        user.setUsername(generateTemporaryUsername());
-        user.setName("Admin");
-        user.setRole(Long.valueOf(1L).equals(company.getId())
-                ? UserRoles.SYSTEM_ADMIN
-                : UserRoles.COMPANY_MANAGER);
-        user.setAdminPassword(null);
-        user.setStatus((byte)1);
-        String rawPassword = generateStrongPassword(14);
-        user.setPassword(passwordEncoder.encode(rawPassword));
-
-        UserEntity savedUser = userRepository.save(user);
-        savedUser.setUsername(expectedUsername(savedUser.getId()));
-        savedUser = userRepository.save(savedUser);
-
     }
 
     private Optional<UserEntity> findCompanyAdmin(Long companyId) {
@@ -195,7 +189,6 @@ public class CompanyServiceImpl implements CompanyService {
     private String generateStrongPassword(int length) {
         String all = LOWER + UPPER + DIGIT + SYM;
         StringBuilder sb = new StringBuilder(length);
-        // Bảo đảm có ít nhất một ký tự từ mỗi nhóm.
         sb.append(LOWER.charAt(RNG.nextInt(LOWER.length())));
         sb.append(UPPER.charAt(RNG.nextInt(UPPER.length())));
         sb.append(DIGIT.charAt(RNG.nextInt(DIGIT.length())));
@@ -203,7 +196,6 @@ public class CompanyServiceImpl implements CompanyService {
         for (int i = sb.length(); i < length; i++) {
             sb.append(all.charAt(RNG.nextInt(all.length())));
         }
-        // Xáo trộn đơn giản để mật khẩu khó đoán hơn.
         char[] arr = sb.toString().toCharArray();
         for (int i = arr.length - 1; i > 0; i--) {
             int j = RNG.nextInt(i + 1);
@@ -215,36 +207,79 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
-    public void sendAdminCredentials(Long companyId) {
-        if (companyId == null) {
-            throw new IllegalArgumentException("Thiếu thông tin công ty");
+    @Transactional
+    public RegistrationCompletion completeRegistration(CompanyRegistrationRequestEntity request, LocalDateTime now) {
+        if (request == null || request.getId() == null) {
+            throw new IllegalArgumentException("Hồ sơ đăng ký không hợp lệ");
+        }
+        String taxcode = normalizeTaxcode(request.getTaxcode());
+        CompanyEntity existing = repo.findByTaxcode(taxcode).orElse(null);
+        if (existing != null) {
+            if (request.getCompanyId() != null && request.getCompanyId().equals(existing.getId())) {
+                return new RegistrationCompletion(existing, findCompanyAdmin(existing.getId()).map(UserEntity::getUsername).orElse(null));
+            }
+            throw new IllegalArgumentException("Mã số thuế đã được sử dụng");
         }
 
-        CompanyEntity company = repo.findById(companyId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy công ty"));
+        CompanyEntity company = new CompanyEntity();
+        company.setPrefix(generatePrefix());
+        company.setName(request.getCompanyName());
+        company.setTaxcode(taxcode);
+        company.setAddress(request.getAddress());
+        company.setEmail(request.getEmail());
+        company.setHotline(request.getPhone());
+        company.setContactName(request.getContactName());
+        company.setContactMail(request.getEmail());
+        company.setContactPhone(request.getPhone());
+        company.setStatus(2);
+        company.setActivatedAt(null);
+        company.setActivationDeadline(now.plusHours(72));
+        company = repo.saveAndFlush(company);
 
-        String toEmail = firstNotBlank(company.getContactMail(), company.getEmail());
-        if (toEmail == null) {
-            throw new IllegalArgumentException("Công ty chưa cấu hình email nhận thông tin");
-        }
-
-        UserEntity admin = findCompanyAdmin(companyId).orElse(null);
-        if (admin == null) {
-            createDefaultCompanyAdmin(company);
-            admin = findCompanyAdmin(companyId).orElse(null);
-        }
-
-        if (admin == null) {
-            throw new IllegalArgumentException("Không tìm thấy tài khoản quản trị cho công ty này");
-        }
-
-        // Mỗi lần gửi thông tin sẽ reset mật khẩu đăng nhập.
         String rawPassword = generateStrongPassword(14);
+        UserEntity admin = new UserEntity();
+        admin.setCompanyId(company.getId());
+        admin.setUsername(generateTemporaryUsername());
+        admin.setName(firstNotBlank(request.getContactName(), "Admin"));
+        admin.setEmail(request.getEmail());
+        admin.setPhone(request.getPhone());
+        admin.setRole(UserRoles.COMPANY_MANAGER);
+        admin.setAdminPassword(null);
+        admin.setStatus((byte) 1);
         admin.setPassword(passwordEncoder.encode(rawPassword));
-        userRepository.save(admin);
+        admin = userRepository.saveAndFlush(admin);
+        admin.setUsername(expectedUsername(admin.getId()));
+        admin = userRepository.saveAndFlush(admin);
 
-        enqueueLoginInfoMail(admin, company, toEmail, rawPassword);
-        log.info("Queued admin credentials mail for companyId={}, username={}", companyId, admin.getUsername());
+        request.setTaxcode(taxcode);
+        request.setCompanyId(company.getId());
+        request.setStatus(1);
+        request.setEmailVerifiedAt(now);
+        request.setOtpHash(null);
+        request.setOtpExpiresAt(null);
+        request.setResendAvailableAt(null);
+        enqueueLoginInfoMail(admin, company, request.getEmail(), rawPassword);
+        return new RegistrationCompletion(company, admin.getUsername());
+    }
+
+    @Override
+    @Transactional
+    public boolean activateAfterTaxAcceptance(Long companyId, Long registerInvoiceId) {
+        if (companyId == null || registerInvoiceId == null || Long.valueOf(1L).equals(companyId)) return false;
+        CompanyEntity company = repo.lockById(companyId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy công ty nhận kết quả tờ khai"));
+        if (Integer.valueOf(1).equals(company.getStatus())) return false;
+        if (!Integer.valueOf(2).equals(company.getStatus()) || company.getDeletedAt() != null) {
+            throw new IllegalArgumentException("Công ty không ở trạng thái chờ xác nhận");
+        }
+        company.setStatus(1);
+        company.setActivatedAt(LocalDateTime.now());
+        repo.save(company);
+        return true;
+    }
+
+    private String normalizeTaxcode(String taxcode) {
+        return taxcode == null ? null : taxcode.trim().replaceAll("\\s+", "").toUpperCase();
     }
 
     private void enqueueLoginInfoMail(UserEntity admin, CompanyEntity company, String toEmail, String rawPassword) {

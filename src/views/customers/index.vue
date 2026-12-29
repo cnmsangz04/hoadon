@@ -7,9 +7,10 @@
       <div>
         <h2>{{ $t('dashboard.pendingTitle') }}</h2>
         <p>{{ $t('dashboard.pendingText') }}</p>
-        <b-button variant="success" class="mt-3" to="/invoice-packages">
-          <i class="fas fa-box-open mr-1"></i>
-          {{ $t('dashboard.viewPackages') }}
+        <p v-if="activationDeadline" class="small mb-0">{{ $t('onboarding.activationDeadline') }}: {{ formatDeadline(activationDeadline) }}</p>
+        <b-button variant="primary" class="mt-3" to="/register/invoice/list">
+          <i class="fas fa-file-signature mr-1"></i>
+          {{ $t('onboarding.completeDeclaration') }}
         </b-button>
       </div>
     </div>
@@ -209,6 +210,9 @@ export default {
       const status = this.$app?.info?.company?.status ?? localStorage.getItem('company-status')
       return String(status) === '2'
     },
+    activationDeadline() {
+      return this.$app?.info?.company?.activationDeadline || null
+    },
     totalInvoices() {
       return Number(this.invoiceStats.totalInvoices || 0)
     },
@@ -372,6 +376,13 @@ export default {
         style: 'currency',
         currency: 'VND',
       }).format(Number(value || 0))
+    },
+    formatDeadline(value) {
+      try {
+        return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
+      } catch {
+        return value
+      }
     },
   },
   mounted() {

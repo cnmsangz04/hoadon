@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.Optional;
+import java.util.List;
+import java.time.LocalDateTime;
 import vn.hoadon.entity.CompanyEntity;
 
 public interface CompanyRepository extends JpaRepository<CompanyEntity, Long>, JpaSpecificationExecutor<CompanyEntity> {
@@ -17,4 +19,5 @@ public interface CompanyRepository extends JpaRepository<CompanyEntity, Long>, J
 	boolean existsByPrefix(String prefix);
 	boolean existsByTaxcode(String taxcode);
 	Optional<CompanyEntity> findByTaxcode(String taxcode);
+    List<CompanyEntity> findByStatusAndActivationDeadlineLessThanEqual(Integer status, LocalDateTime deadline);
 }

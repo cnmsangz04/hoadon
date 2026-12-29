@@ -5,6 +5,7 @@ import vn.hoadon.invoice.template.service.InvoiceTemplateBindingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
@@ -23,6 +24,7 @@ import vn.hoadon.repositories.HistoryRepository;
 import vn.hoadon.repositories.InvoiceRepository;
 import vn.hoadon.repositories.RegisterInvoiceRepository;
 import vn.hoadon.repositories.SignatureAuthoritiesTaxRepository;
+import vn.hoadon.services.CompanyService;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -56,6 +58,9 @@ public class PatvanCallbackService {
     private final FormInvoiceRepository formInvoiceRepository;
     private final HistoryRepository historyRepository;
     private final SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository;
+    private final CompanyService companyService;
+    @Value("${patvan.callback.activation-enabled:false}")
+    private boolean activationEnabled;
 
     public PatvanCallbackService(InvoiceRepository invoiceRepository,
                                  RegisterInvoiceRepository registerInvoiceRepository,
@@ -63,7 +68,8 @@ public class PatvanCallbackService {
                                  CompanyRepository companyRepository,
                                  FormInvoiceRepository formInvoiceRepository,
                                  HistoryRepository historyRepository,
-                                 SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository) {
+                                 SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository,
+                                 CompanyService companyService) {
         this.invoiceRepository = invoiceRepository;
         this.registerInvoiceRepository = registerInvoiceRepository;
         this.errorMessageRepository = errorMessageRepository;
@@ -71,6 +77,7 @@ public class PatvanCallbackService {
         this.formInvoiceRepository = formInvoiceRepository;
         this.historyRepository = historyRepository;
         this.signatureAuthoritiesTaxRepository = signatureAuthoritiesTaxRepository;
+        this.companyService = companyService;
     }
 
     @Transactional
@@ -83,7 +90,7 @@ public class PatvanCallbackService {
         String reference = text(document, REFERENCE_PATH);
         requireText(reference, "Thông điệp callback thiếu MTDTChieu");
 
-        CompanyEntity company = resolveCompany(reference, taxpayerTaxCode);
+        CompanyEntity company = resolveCompany(reference, taxpayerTaxCode, messageType);
         long companyId = company.getId();
 
         log.info("PATVAN_CALLBACK_MESSAGE_PARSED type={} reference={} companyId={}",
@@ -189,6 +196,7 @@ public class PatvanCallbackService {
     private void processRegisterReceive(Document document, String xml, String reference,
                                         long companyId, int messageType) {
         RegisterInvoiceEntity register = findRegister(reference, companyId);
+        if (messageType == 102) requireInitialRegistration(register, messageType);
         String result = text(document, "string((//*[local-name()='DLTBao']/*[local-name()='THop'])[1])");
         boolean accepted = "1".equals(result) || "3".equals(result);
         register.setStatus(accepted ? 4 : 3);
@@ -213,8 +221,14 @@ public class PatvanCallbackService {
     private void processRegisterAccept(Document document, String xml, String reference,
                                        long companyId, int messageType) {
         RegisterInvoiceEntity register = findRegister(reference, companyId);
+        if (messageType == 103) requireInitialRegistration(register, messageType);
         boolean accepted = "1".equals(text(document,
                 "string((//*[local-name()='DLTBao']/*[local-name()='TTXNCQT'])[1])"));
+        if (accepted && messageType == 103 && !activationEnabled
+                && !Integer.valueOf(1).equals(companyRepository.findById(companyId)
+                .map(CompanyEntity::getStatus).orElse(0))) {
+            throw new CallbackException("Đã nhận callback chấp nhận nhưng chưa bật PATVAN_CALLBACK_ACTIVATION_ENABLED");
+        }
         register.setStatus(accepted ? 6 : 5);
         register.setResponseAcceptFile(firstText(document,
                 "string((//*[local-name()='DLTBao']/*[local-name()='STBao']/*[local-name()='So'])[1])",
@@ -222,6 +236,10 @@ public class PatvanCallbackService {
         if (accepted && register.getEffectiveDate() == null) register.setEffectiveDate(LocalDateTime.now());
         register.setUpdatedAt(LocalDateTime.now());
         registerInvoiceRepository.save(register);
+
+        if (accepted && messageType == 103) {
+            companyService.activateAfterTaxAcceptance(companyId, register.getId());
+        }
 
         String title = text(document, "string((//*[local-name()='DLTBao']/*[local-name()='Ten'])[1])");
         String description = accepted
@@ -332,7 +350,7 @@ public class PatvanCallbackService {
         throw new CallbackException("Không tìm thấy dữ liệu theo MTDTChieu " + reference);
     }
 
-    private CompanyEntity resolveCompany(String reference, String taxpayerTaxCode) {
+    private CompanyEntity resolveCompany(String reference, String taxpayerTaxCode, int messageType) {
         Set<Long> matchedCompanyIds = new LinkedHashSet<>();
         invoiceRepository.findByCode(reference).stream()
                 .map(InvoiceEntity::getCompanyId).filter(id -> id != null)
@@ -348,11 +366,12 @@ public class PatvanCallbackService {
                 ? companyRepository.findByTaxcode(taxpayerTaxCode.trim()) : Optional.empty();
         if (byTaxCode.isPresent() && (matchedCompanyIds.isEmpty()
                 || matchedCompanyIds.contains(byTaxCode.get().getId()))) {
-            return requireActiveCompany(byTaxCode.get());
+            return requireCompanyForCallback(byTaxCode.get(), reference, messageType);
         }
         if (matchedCompanyIds.size() == 1) {
-            return requireActiveCompany(companyRepository.findById(matchedCompanyIds.iterator().next())
-                    .orElseThrow(() -> new CallbackException("Không tìm thấy công ty nhận callback")));
+            CompanyEntity company = companyRepository.findById(matchedCompanyIds.iterator().next())
+                    .orElseThrow(() -> new CallbackException("Không tìm thấy công ty nhận callback"));
+            return requireCompanyForCallback(company, reference, messageType);
         }
         if (matchedCompanyIds.isEmpty()) {
             throw new CallbackException("Không tìm thấy dữ liệu theo MTDTChieu " + reference);
@@ -365,6 +384,23 @@ public class PatvanCallbackService {
             throw new CallbackException("Công ty nhận callback không hoạt động");
         }
         return company;
+    }
+
+    private CompanyEntity requireCompanyForCallback(CompanyEntity company, String reference, int messageType) {
+        if (Integer.valueOf(1).equals(company.getStatus())) return company;
+        if (Integer.valueOf(2).equals(company.getStatus()) && (messageType == 102 || messageType == 103)) {
+            RegisterInvoiceEntity register = registerInvoiceRepository.findFirstByCodeAndCompanyIdOrderByIdDesc(reference, company.getId())
+                    .or(() -> registerInvoiceRepository.findFirstByDeclarationCodeAndCompanyIdOrderByIdDesc(reference, company.getId()))
+                    .orElse(null);
+            if (register != null && Integer.valueOf(1).equals(register.getDeclarationType())) return company;
+        }
+        return requireActiveCompany(company);
+    }
+
+    private void requireInitialRegistration(RegisterInvoiceEntity register, int messageType) {
+        if (register == null || !Integer.valueOf(1).equals(register.getDeclarationType()) || (messageType != 102 && messageType != 103)) {
+            throw new CallbackException("Callback không thuộc tờ khai đăng ký hóa đơn điện tử lần đầu");
+        }
     }
 
     private InvoiceEntity findInvoice(String reference, long companyId) {

@@ -67,6 +67,8 @@ public class Info {
             c.put("logo", company.getLogo());
             c.put("favicon", company.getFavicon());
             c.put("status", company.getStatus());
+            c.put("activationDeadline", company.getActivationDeadline());
+            c.put("activatedAt", company.getActivatedAt());
             resp.put("company", c);
         } else {
             resp.put("company", null);

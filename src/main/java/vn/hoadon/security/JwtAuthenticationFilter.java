@@ -96,10 +96,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            if (isBusinessApi(uri) && isPendingCompany(user) && !isAllowedWhenCompanyPending(uri)) {
-                log.warn("Company is pending activation, blocked API access: user={}, uri={}", username, uri);
-                forbidden(response, "COMPANY_PENDING_ACTIVATION", "Công ty chưa được kích hoạt");
-                return;
+            if (isBusinessApi(uri)) {
+                var company = user.getCompanyId() == null ? Optional.<vn.hoadon.entity.CompanyEntity>empty()
+                        : companyRepository.findById(user.getCompanyId());
+                if (company.isEmpty() || company.get().getDeletedAt() != null
+                        || Integer.valueOf(0).equals(company.get().getStatus())) {
+                    forbidden(response, "COMPANY_INACTIVE", "Công ty không còn hoạt động");
+                    return;
+                }
+                if (isPendingCompany(user) && !isAllowedWhenCompanyPending(uri)) {
+                    log.warn("Company is pending activation, blocked API access: user={}, uri={}", username, uri);
+                    forbidden(response, "COMPANY_PENDING_ACTIVATION", "Công ty đang chờ cơ quan thuế xác nhận");
+                    return;
+                }
             }
 
             String sessionId = jwtUtil.getSessionId(token);
@@ -218,7 +227,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean isAllowedWhenCompanyPending(String uri) {
-        return uri != null && uri.startsWith("/v1/invoice-packages");
+        return uri != null && (uri.startsWith("/v1/register-invoices")
+                || uri.startsWith("/v1/provinces")
+                || uri.startsWith("/v1/setting/profile"));
     }
 
     private boolean isPendingCompany(UserEntity user) {

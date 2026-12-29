@@ -15,6 +15,8 @@ public interface InvoicePackagePurchaseRepository extends JpaRepository<InvoiceP
 
     Page<InvoicePackagePurchaseEntity> findByCompanyId(Long companyId, Pageable pageable);
 
+    boolean existsByCompanyId(Long companyId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<InvoicePackagePurchaseEntity> findByPaymentCode(String paymentCode);
 }

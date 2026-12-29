@@ -88,37 +88,6 @@
           <div class="text-muted small">{{ formatDate(data.item.reviewedAt) }}</div>
         </template>
 
-        <template #cell(option)="data">
-          <b-dropdown
-            class="table-action-dropdown"
-            right
-            size="sm"
-            variant="link"
-            toggle-class="text-decoration-none"
-            no-caret
-            boundary="window"
-          >
-            <template #button-content>
-              <i class="fas fa-ellipsis-h"></i>
-            </template>
-            <b-dropdown-item
-              v-if="Number(data.item.status) === 0"
-              class="text-center text-success"
-              href="#"
-              @click.prevent="approve(data.item)"
-            >
-              Duyệt đăng ký
-            </b-dropdown-item>
-            <b-dropdown-item
-              v-if="Number(data.item.status) === 0"
-              class="text-center text-danger"
-              href="#"
-              @click.prevent="reject(data.item)"
-            >
-              Từ chối
-            </b-dropdown-item>
-          </b-dropdown>
-        </template>
       </b-table>
 
       <pagination-bar
@@ -154,10 +123,10 @@ export default {
         status: null,
       },
       statusOptions: [
-        { value: null, text: 'Tất cả trạng thái' },
-        { value: 0, text: 'Chờ duyệt' },
-        { value: 1, text: 'Đã duyệt' },
-        { value: 2, text: 'Từ chối' },
+        { value: null, text: this.$t('onboarding.registrationAllStatuses') },
+        { value: 0, text: this.$t('onboarding.registrationPendingEmail') },
+        { value: 1, text: this.$t('onboarding.registrationCreated') },
+        { value: 2, text: this.$t('onboarding.registrationRejected') },
       ],
       fields: [
         { key: 'id', label: '#', class: 'text-center', thStyle: { width: '70px' } },
@@ -167,7 +136,6 @@ export default {
         { key: 'status', label: 'Trạng thái', class: 'text-center', thStyle: { width: '120px' } },
         { key: 'createdAt', label: 'Ngày đăng ký', thStyle: { width: '160px' } },
         { key: 'reviewed', label: 'Duyệt bởi', thStyle: { width: '170px' } },
-        { key: 'option', label: 'Chức năng', thClass: 'text-center table-action-cell', tdClass: 'text-center align-middle table-action-cell', thStyle: { width: '110px', minWidth: '110px' } },
       ],
     }
   },
@@ -200,40 +168,14 @@ export default {
       this.page = 1
       this.load()
     },
-    async approve(item) {
-      if (!confirm(`Duyệt đăng ký cho ${item.companyName}?`)) return
-      try {
-        const { data } = await axios.post(`/administrator/company-registration/${item.id}/approve`, null, {
-          meta: { suppressGlobalErrorToast: true },
-        })
-        this.$toastr && this.$toastr.success(data?.message || 'Đã duyệt đăng ký')
-        this.load()
-      } catch (e) {
-        const msg = e?.response?.data?.message || 'Không thể duyệt đăng ký'
-        this.$toastr && this.$toastr.error(msg)
-      }
-    },
-    async reject(item) {
-      if (!confirm(`Từ chối đăng ký cho ${item.companyName}?`)) return
-      try {
-        const { data } = await axios.post(`/administrator/company-registration/${item.id}/reject`, {}, {
-          meta: { suppressGlobalErrorToast: true },
-        })
-        this.$toastr && this.$toastr.success(data?.message || 'Đã từ chối đăng ký')
-        this.load()
-      } catch (e) {
-        const msg = e?.response?.data?.message || 'Không thể từ chối đăng ký'
-        this.$toastr && this.$toastr.error(msg)
-      }
-    },
     rowNumber(index) {
       return Number(index || 0) + 1 + (this.page - 1) * this.size
     },
     statusText(status) {
       const s = Number(status)
-      if (s === 1) return 'Đã duyệt'
-      if (s === 2) return 'Từ chối'
-      return 'Chờ duyệt'
+      if (s === 1) return this.$t('onboarding.registrationCreated')
+      if (s === 2) return this.$t('onboarding.registrationRejected')
+      return this.$t('onboarding.registrationPendingEmail')
     },
     statusVariant(status) {
       const s = Number(status)

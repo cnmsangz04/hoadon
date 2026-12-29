@@ -25,6 +25,12 @@ public class CompanyEntity {
     @Column(name = "expired_at")
     private LocalDateTime expiredAt;
 
+    @Column(name = "activation_deadline")
+    private LocalDateTime activationDeadline;
+
+    @Column(name = "activated_at")
+    private LocalDateTime activatedAt;
+
     @Column(columnDefinition = "NVARCHAR(255)")
     private String email;
 
@@ -136,6 +142,12 @@ public class CompanyEntity {
 
     public LocalDateTime getExpiredAt() { return expiredAt; }
     public void setExpiredAt(LocalDateTime expiredAt) { this.expiredAt = expiredAt; }
+
+    public LocalDateTime getActivationDeadline() { return activationDeadline; }
+    public void setActivationDeadline(LocalDateTime activationDeadline) { this.activationDeadline = activationDeadline; }
+
+    public LocalDateTime getActivatedAt() { return activatedAt; }
+    public void setActivatedAt(LocalDateTime activatedAt) { this.activatedAt = activatedAt; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

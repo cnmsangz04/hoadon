@@ -105,21 +105,6 @@ public class CompanyController extends BaseController {
         }
     }
 
-    @PostMapping("/{id}/send-credentials")
-    public ResponseEntity<?> sendAdminCredentials(@PathVariable("id") Long companyId) {
-        permission("company-manage");
-        try {
-            service.sendAdminCredentials(companyId);
-            return ResponseEntity.ok(java.util.Map.of("message", "Đã gửi thông tin tài khoản quản trị tới email"));
-        } catch (IllegalArgumentException e) {
-            log.warn("Validation error sending admin credentials", e);
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
-        } catch (Exception e) {
-            log.error("Error sending admin credentials", e);
-            return ResponseEntity.status(500)
-                    .body(java.util.Map.of("message", "Không thể gửi thông tin tài khoản quản trị"));
-        }
-    }
 }
 
 class StatusDTO {

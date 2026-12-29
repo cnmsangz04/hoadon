@@ -85,6 +85,9 @@ public class MailJobController extends BaseController {
         if (oldJob == null || oldJob.getCompanyId() == null || !oldJob.getCompanyId().equals(user.getCompanyId())) {
             return ResponseEntity.status(404).body(Map.of("message", "Không tìm thấy lịch sử gửi mail"));
         }
+        if (SystemMail.containsCredentials(oldJob.getTemplateKey())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Không cho phép retry email hệ thống chứa thông tin xác thực"));
+        }
 
         try {
             MailJobMessage message = objectMapper.readValue(oldJob.getPayload(), MailJobMessage.class);
@@ -151,6 +154,9 @@ public class MailJobController extends BaseController {
         }
         if ("LOGIN_INFO_MAIL".equals(job.getTemplateKey())) {
             return "Gửi thông tin đăng nhập";
+        }
+        if ("REGISTER_OTP_MAIL".equals(job.getTemplateKey())) {
+            return "Mã xác thực đăng ký tài khoản";
         }
         if ("RESET_PASSWORD_MAIL".equals(job.getTemplateKey())) {
             return "Đặt lại mật khẩu";

@@ -11,6 +11,8 @@ import java.util.List;
 
 public interface MailJobRepository extends JpaRepository<MailJobEntity, Long> {
 
+    void deleteByCompanyId(Long companyId);
+
     @Query("SELECT j FROM MailJobEntity j " +
            "WHERE j.failed = false " +
            "  AND j.reservedAt IS NULL " +

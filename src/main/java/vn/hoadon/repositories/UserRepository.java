@@ -17,4 +17,6 @@ public interface UserRepository extends JpaRepository<UserEntity, Long>, JpaSpec
     List<UserEntity> findByCompanyId(Long companyId);
 
     List<UserEntity> findByRole(Integer role);
+
+    void deleteByCompanyId(Long companyId);
 }

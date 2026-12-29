@@ -32,9 +32,42 @@ public class CompanyRegistrationRequestEntity {
     @Column(name = "company_id")
     private Long companyId;
 
-    /** 0 = chờ duyệt, 1 = đã duyệt, 2 = từ chối */
+    /** 0 = chờ xác thực email, 1 = đã hoàn tất, 2 = bị từ chối hoặc hủy */
     @Column(nullable = false)
     private Integer status = 0;
+
+    @Column(name = "challenge_id", length = 64, unique = true)
+    private String challengeId;
+
+    @Column(name = "otp_hash", length = 128)
+    private String otpHash;
+
+    @Column(name = "otp_generation")
+    private Integer otpGeneration = 0;
+
+    @Column(name = "otp_attempts", nullable = false)
+    private Integer otpAttempts = 0;
+
+    @Column(name = "otp_request_count", nullable = false)
+    private Integer otpRequestCount = 0;
+
+    @Column(name = "otp_window_started_at")
+    private LocalDateTime otpWindowStartedAt;
+
+    @Column(name = "otp_expires_at")
+    private LocalDateTime otpExpiresAt;
+
+    @Column(name = "resend_available_at")
+    private LocalDateTime resendAvailableAt;
+
+    @Column(name = "otp_sent_at")
+    private LocalDateTime otpSentAt;
+
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
+    @Column(name = "last_request_ip", length = 64)
+    private String lastRequestIp;
 
     @Column(columnDefinition = "NVARCHAR(MAX)")
     private String note;
@@ -84,6 +117,28 @@ public class CompanyRegistrationRequestEntity {
     public void setCompanyId(Long companyId) { this.companyId = companyId; }
     public Integer getStatus() { return status; }
     public void setStatus(Integer status) { this.status = status; }
+    public String getChallengeId() { return challengeId; }
+    public void setChallengeId(String challengeId) { this.challengeId = challengeId; }
+    public String getOtpHash() { return otpHash; }
+    public void setOtpHash(String otpHash) { this.otpHash = otpHash; }
+    public Integer getOtpGeneration() { return otpGeneration; }
+    public void setOtpGeneration(Integer otpGeneration) { this.otpGeneration = otpGeneration; }
+    public Integer getOtpAttempts() { return otpAttempts; }
+    public void setOtpAttempts(Integer otpAttempts) { this.otpAttempts = otpAttempts; }
+    public Integer getOtpRequestCount() { return otpRequestCount; }
+    public void setOtpRequestCount(Integer otpRequestCount) { this.otpRequestCount = otpRequestCount; }
+    public LocalDateTime getOtpWindowStartedAt() { return otpWindowStartedAt; }
+    public void setOtpWindowStartedAt(LocalDateTime otpWindowStartedAt) { this.otpWindowStartedAt = otpWindowStartedAt; }
+    public LocalDateTime getOtpExpiresAt() { return otpExpiresAt; }
+    public void setOtpExpiresAt(LocalDateTime otpExpiresAt) { this.otpExpiresAt = otpExpiresAt; }
+    public LocalDateTime getResendAvailableAt() { return resendAvailableAt; }
+    public void setResendAvailableAt(LocalDateTime resendAvailableAt) { this.resendAvailableAt = resendAvailableAt; }
+    public LocalDateTime getOtpSentAt() { return otpSentAt; }
+    public void setOtpSentAt(LocalDateTime otpSentAt) { this.otpSentAt = otpSentAt; }
+    public LocalDateTime getEmailVerifiedAt() { return emailVerifiedAt; }
+    public void setEmailVerifiedAt(LocalDateTime emailVerifiedAt) { this.emailVerifiedAt = emailVerifiedAt; }
+    public String getLastRequestIp() { return lastRequestIp; }
+    public void setLastRequestIp(String lastRequestIp) { this.lastRequestIp = lastRequestIp; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
     public LocalDateTime getCreatedAt() { return createdAt; }

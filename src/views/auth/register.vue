@@ -17,6 +17,7 @@
           </div>
 
           <b-form @submit.prevent="submit">
+            <template v-if="step === 1">
             <b-form-group :label="$t('auth.companyName')" :state="state('companyName')">
               <div class="input-with-icon">
                 <b-form-input v-model.trim="form.companyName" :state="state('companyName')" required :placeholder="$t('auth.companyNamePlaceholder')" />
@@ -85,6 +86,26 @@
               <span v-if="loading"><b-spinner small class="mr-2" />{{ $t('auth.registering') }}</span>
               <span v-else>{{ $t('auth.submitRegistration') }}</span>
             </b-button>
+            </template>
+
+            <template v-else>
+              <b-alert show variant="info">
+                {{ $t('auth.otpSent', { email: maskedEmail }) }}
+              </b-alert>
+              <b-form-group :label="$t('auth.otpLabel')">
+                <b-form-input v-model.trim="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" :placeholder="$t('auth.otpPlaceholder')" />
+              </b-form-group>
+              <b-button type="submit" block variant="primary" class="submit-btn" :disabled="loading || otp.length !== 6">
+                <span v-if="loading"><b-spinner small class="mr-2" />{{ $t('auth.verifyingOtp') }}</span>
+                <span v-else>{{ $t('auth.verifyOtp') }}</span>
+              </b-button>
+              <div class="d-flex justify-content-between mt-3 small">
+                <b-link :disabled="loading" @click.prevent="backToDetails">{{ $t('auth.editEmail') }}</b-link>
+                <b-link :disabled="loading || resendSeconds > 0" @click.prevent="resendOtp">
+                  {{ resendSeconds > 0 ? $t('auth.resendIn', { seconds: resendSeconds }) : $t('auth.resendOtp') }}
+                </b-link>
+              </div>
+            </template>
           </b-form>
 
           <div class="text-center mt-3">
@@ -105,6 +126,13 @@ export default {
   data() {
     return {
       loading: false,
+      step: 1,
+      otp: '',
+      requestId: '',
+      expiresAt: null,
+      resendAvailableAt: null,
+      resendSeconds: 0,
+      countdownTimer: null,
       lookingUpTaxCode: false,
       form: {
         companyName: '',
@@ -123,6 +151,12 @@ export default {
         && this.form.taxcode
         && this.form.address
         && this.form.email
+    },
+    maskedEmail() {
+      const value = String(this.form.email || '')
+      const at = value.indexOf('@')
+      if (at <= 1) return value
+      return `${value.slice(0, 2)}***${value.slice(at)}`
     },
   },
   methods: {
@@ -177,15 +211,24 @@ export default {
       }
     },
     async submit() {
+      if (this.step === 2) {
+        await this.verifyOtp()
+        return
+      }
       if (!this.validate()) return
       this.loading = true
       try {
         const res = await axios.post('/auth/register', { ...this.form }, {
           meta: { suppressGlobalErrorToast: true },
         })
-        const message = res?.data?.message || 'Đăng ký thành công. Vui lòng chờ quản trị viên duyệt.'
+        this.requestId = res?.data?.requestId || ''
+        this.expiresAt = res?.data?.expiresAt || null
+        this.resendAvailableAt = res?.data?.resendAvailableAt || null
+        this.otp = ''
+        this.step = 2
+        this.startCountdown()
+        const message = res?.data?.message || this.$t('auth.otpQueued')
         this.$toastr && this.$toastr.success(message)
-        this.$router.push('/auth/login')
       } catch (e) {
         const data = e?.response?.data
         const msg = (typeof data === 'string' && data) || data?.message || e.message || 'Đăng ký thất bại'
@@ -194,6 +237,66 @@ export default {
         this.loading = false
       }
     },
+    async verifyOtp() {
+      this.loading = true
+      try {
+        const { data } = await axios.post('/auth/register/verify-otp', {
+          requestId: this.requestId,
+          otp: this.otp,
+        }, { meta: { suppressGlobalErrorToast: true } })
+        this.$toastr && this.$toastr.success(data?.message || this.$t('auth.otpVerified'))
+        this.$router.push('/auth/login')
+      } catch (e) {
+        const data = e?.response?.data
+        const msg = (typeof data === 'string' && data) || data?.message || this.$t('auth.otpInvalid')
+        this.$toastr && this.$toastr.error(msg)
+      } finally {
+        this.loading = false
+      }
+    },
+    async resendOtp() {
+      if (!this.requestId || this.resendSeconds > 0) return
+      this.loading = true
+      try {
+        const { data } = await axios.post('/auth/register/resend-otp', { requestId: this.requestId }, {
+          meta: { suppressGlobalErrorToast: true },
+        })
+        this.expiresAt = data?.expiresAt || null
+        this.resendAvailableAt = data?.resendAvailableAt || null
+        this.otp = ''
+        this.startCountdown()
+        this.$toastr && this.$toastr.success(data?.message || this.$t('auth.otpResent'))
+      } catch (e) {
+        const data = e?.response?.data
+        const msg = (typeof data === 'string' && data) || data?.message || this.$t('auth.otpResendFailed')
+        this.$toastr && this.$toastr.error(msg)
+      } finally {
+        this.loading = false
+      }
+    },
+    startCountdown() {
+      if (this.countdownTimer) clearInterval(this.countdownTimer)
+      const update = () => {
+        const value = this.resendAvailableAt ? new Date(this.resendAvailableAt).getTime() - Date.now() : 0
+        this.resendSeconds = Math.max(0, Math.ceil(value / 1000))
+        if (this.resendSeconds <= 0 && this.countdownTimer) {
+          clearInterval(this.countdownTimer)
+          this.countdownTimer = null
+        }
+      }
+      update()
+      this.countdownTimer = setInterval(update, 1000)
+    },
+    backToDetails() {
+      this.step = 1
+      this.otp = ''
+      this.requestId = ''
+      if (this.countdownTimer) clearInterval(this.countdownTimer)
+      this.countdownTimer = null
+    },
+  },
+  beforeDestroy() {
+    if (this.countdownTimer) clearInterval(this.countdownTimer)
   },
 }
 </script>
