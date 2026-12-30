@@ -33,7 +33,6 @@ import java.util.Optional;
  * Thứ tự xác định mẫu email:
  *   1. Template riêng của công ty theo key và companyId.
  *   2. Template hệ thống theo key, system = 0.
- *   3. HTML dự phòng tối thiểu.
  *
  * Thay biến: hỗ trợ cả dạng [KEY] và {{key}}.
  */
@@ -125,30 +124,7 @@ public class MailWorker {
             return new ResolvedTemplate(sysTpl.getTitle(), sysTpl.getContent());
         }
 
-        if (SystemMail.usesCompanyOne(key)) {
-            throw new IllegalStateException("Chưa cấu hình template email " + key + " đang hoạt động trong mail_templates cho company_id=1");
-        }
-
-        if (job.getVariables() != null) {
-            String subject = job.getVariables().get("SUBJECT");
-            String htmlBody = job.getVariables().get("HTML_BODY");
-            if (subject != null && !subject.isBlank() && htmlBody != null && !htmlBody.isBlank()) {
-                return new ResolvedTemplate(subject, htmlBody);
-            }
-        }
-
-        log.warn("[MailWorker] No active template for key='{}', companyId={}", key, companyId);
-        StringBuilder fb = new StringBuilder("<div style='font-family:Arial,sans-serif'>");
-        fb.append("<p>Xin chào ").append(esc(job.getToName())).append(",</p>");
-        if (job.getVariables() != null) {
-            fb.append("<ul>");
-            for (Map.Entry<String, String> e : job.getVariables().entrySet()) {
-                fb.append("<li>").append(esc(e.getKey())).append(": ").append(esc(e.getValue())).append("</li>");
-            }
-            fb.append("</ul>");
-        }
-        fb.append("</div>");
-        return new ResolvedTemplate("Thông báo từ hệ thống hóa đơn", fb.toString());
+        throw new IllegalStateException("Chưa cấu hình template email " + key + " đang hoạt động trong mail_templates");
     }
 
     private Map<String, String> decryptSensitiveVariables(MailJobMessage job) {

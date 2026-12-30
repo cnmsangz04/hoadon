@@ -1231,15 +1231,6 @@ public class InvoiceController extends BaseController {
             return ResponseEntity.badRequest().body(new ErrorDTO("Email không đúng định dạng"));
         }
         try {
-            String formSerial = safeStr(inv.getFormId()); // We'll try to get formCode+serial
-            try {
-                Long formId = inv.getFormId() != null ? inv.getFormId().longValue() : null;
-                if (formId != null) {
-                    FormInvoiceEntity form = formInvoiceRepository.findById(formId).orElse(null);
-                    if (form != null) formSerial = (safeStr(form.getFormCode()) + safeStr(form.getSerial()));
-                }
-            } catch (Exception ignore) {}
-            String subject = "Thông báo phát hành hóa đơn số " + safeStr(inv.getNo()) + (formSerial != null && !formSerial.isEmpty() ? " (" + formSerial + ")" : "");
             String lookupCode = inv.getLookupCode() != null ? inv.getLookupCode() : String.valueOf(inv.getId());
 
             String companyName = "", hotline = "", comEmail = "", website = "", sellerTaxcode = "";
@@ -1269,8 +1260,6 @@ public class InvoiceController extends BaseController {
             String buyerName = invoiceCustomerBuyerName(customerMap);
             String customerName = firstNonBlankText(invoiceCustomerName, buyerName, name.trim(), "Quý khách");
             String taxCode = firstNonBlankText(customerMap.get("tax_code"), customerMap.get("taxcode"), customerMap.get("taxCode"));
-            String html = buildEmailHtml(inv, formSerial, pdfLink, xmlLink, customerName);
-
             MailJobMessage msg = new MailJobMessage();
             msg.setTemplateKey("ISSUE_INVOICE_MAIL");
             msg.setCompanyId(uCompany);
@@ -1293,9 +1282,6 @@ public class InvoiceController extends BaseController {
             vars.put("COM_HOTLINE", hotline);
             vars.put("COM_EMAIL",   comEmail);
             vars.put("COM_WEBSITE", website);
-            // Dự phòng nếu không tìm thấy template trong DB
-            vars.put("SUBJECT",  subject);
-            vars.put("HTML_BODY", html);
             addInvoiceZipAttachmentVars(vars, inv);
             msg.setVariables(vars);
             msg.setInvoiceId(inv.getId() != null ? inv.getId().longValue() : null);
@@ -1326,36 +1312,6 @@ public class InvoiceController extends BaseController {
             log.warn("Send email notice failed for invoice {}: {}", id, e.toString());
             return ResponseEntity.status(500).body(new ErrorDTO("Gửi email thất bại"));
         }
-    }
-
-    private String buildEmailHtml(InvoiceEntity inv, String formSerial, String pdfLink, String xmlLink, String receiverName) {
-        String no = safeStr(inv.getNo());
-        String date = safeStr(inv.getDateExport());
-        String amount = safeStr(inv.getAmount());
-        String codeCqt = safeStr(inv.getCodeCqt());
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div style='font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222'>");
-        sb.append("<p>Xin chào ").append(escapeHtml(receiverName)).append(",</p>");
-        sb.append("<p>Hóa đơn của bạn đã được phát hành.</p>");
-        sb.append("<table style='border-collapse:collapse'>");
-        appendRow(sb, "Ký hiệu", escapeHtml(formSerial));
-        appendRow(sb, "Số hóa đơn", escapeHtml(no));
-        appendRow(sb, "Ngày lập", escapeHtml(date));
-        appendRow(sb, "Tổng tiền", escapeHtml(amount));
-        if (codeCqt != null && !codeCqt.isEmpty()) appendRow(sb, "Mã CQT", escapeHtml(codeCqt));
-        sb.append("</table>");
-        if (pdfLink != null && !pdfLink.isEmpty()) {
-            sb.append("<p><a href='").append(escapeHtml(pdfLink)).append("'>Tải PDF</a></p>");
-        }
-        if (xmlLink != null && !xmlLink.isEmpty()) {
-            sb.append("<p><a href='").append(escapeHtml(xmlLink)).append("'>Tải XML</a></p>");
-        }
-        sb.append("<p>Trân trọng.</p>");
-        sb.append("</div>");
-        return sb.toString();
-    }
-    private void appendRow(StringBuilder sb, String k, String v) {
-        sb.append("<tr><td style='padding:4px 8px;color:#555'>").append(escapeHtml(k)).append(":</td><td style='padding:4px 8px'><b>").append(escapeHtml(v)).append("</b></td></tr>");
     }
 
     private boolean isValidEmail(String email) {

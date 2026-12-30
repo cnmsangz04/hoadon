@@ -40,9 +40,9 @@ public class MailQueueServiceImpl implements MailQueueService {
             if (message != null && SystemMail.usesCompanyOne(message.getTemplateKey())) {
                 message.setCompanyId(jobCompanyId);
             }
-            if (SystemMail.usesCompanyOne(message.getTemplateKey()) && resolveTemplate(message) == null) {
+            if (resolveTemplate(message) == null) {
                 throw new IllegalStateException("Chưa cấu hình template email " + message.getTemplateKey()
-                        + " đang hoạt động cho company_id=1");
+                        + " đang hoạt động trong mail_templates");
             }
             MailJobMessage storedMessage = copyMessage(message);
             protectSensitiveVariables(storedMessage);
@@ -82,9 +82,6 @@ public class MailQueueServiceImpl implements MailQueueService {
             return interpolateTemplate(tpl.getTitle(), message.getVariables());
         }
 
-        if (message.getVariables() != null) {
-            return message.getVariables().get("SUBJECT");
-        }
         return null;
     }
 

@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -32,21 +31,18 @@ import vn.hoadon.entity.BuyInvoiceEntity;
 import vn.hoadon.entity.CompanyEntity;
 import vn.hoadon.entity.InvoicePackageEntity;
 import vn.hoadon.entity.InvoicePackagePurchaseEntity;
-import vn.hoadon.entity.MailTemplateEntity;
 import vn.hoadon.entity.UserEntity;
 import vn.hoadon.messaging.MailJobMessage;
 import vn.hoadon.repositories.BuyInvoiceRepository;
 import vn.hoadon.repositories.CompanyRepository;
 import vn.hoadon.repositories.InvoicePackagePurchaseRepository;
 import vn.hoadon.repositories.InvoicePackageRepository;
-import vn.hoadon.repositories.MailTemplateRepository;
 import vn.hoadon.services.BuyInvoiceHistoryService;
 import vn.hoadon.services.InvoicePackageService;
 import vn.hoadon.services.MailQueueService;
 import vn.hoadon.services.MomoPaymentService;
 import vn.hoadon.services.VnpayPaymentService;
 import vn.hoadon.services.ZaloPayPaymentService;
-import vn.hoadon.util.SystemMail;
 import vn.hoadon.util.ClientIpUtil;
 
 import java.io.ByteArrayOutputStream;
@@ -84,7 +80,6 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
     @Autowired private InvoicePackagePurchaseRepository purchaseRepository;
     @Autowired private BuyInvoiceRepository buyInvoiceRepository;
     @Autowired private CompanyRepository companyRepository;
-    @Autowired private MailTemplateRepository mailTemplateRepository;
     @Autowired private MailQueueService mailQueueService;
     @Autowired private BuyInvoiceHistoryService buyInvoiceHistoryService;
     @Autowired private MomoPaymentService momoPaymentService;
@@ -1230,7 +1225,6 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
             return;
         }
         try {
-            ensureBuyInvoiceMailTemplate(company);
             Map<String, String> vars = new HashMap<>();
             vars.put("SUBJECT", "Thông báo mua gói hóa đơn thành công");
             vars.put("NAME", firstNotBlank(purchase.getBuyerName(), company.getContactName(), company.getName(), user != null ? user.getUsername() : null, ""));
@@ -1246,7 +1240,6 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
             vars.put("TOTAL_INVOICES", String.valueOf(valueOrZero(buyInvoice.getAmount())));
             vars.put("USED_INVOICES", String.valueOf(valueOrZero(buyInvoice.getAmountUsed())));
             vars.put("REMAINING_INVOICES", String.valueOf(valueOrZero(buyInvoice.getAmount()) - valueOrZero(buyInvoice.getAmountUsed())));
-            vars.put("HTML_BODY", fallbackMailBody(vars));
 
             MailJobMessage message = new MailJobMessage();
             message.setTemplateKey(MAIL_KEY);
@@ -1260,54 +1253,7 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
         }
     }
 
-    private void ensureBuyInvoiceMailTemplate(CompanyEntity company) {
-        MailTemplateEntity existing = mailTemplateRepository.findSystemByKey(MAIL_KEY);
-        if (existing != null) {
-            return;
-        }
-        CompanyEntity templateCompany = companyRepository.findById(SystemMail.COMPANY_ID)
-                .orElse(company);
-        MailTemplateEntity template = new MailTemplateEntity();
-        template.setCompany(templateCompany);
-        template.setKey(MAIL_KEY);
-        template.setTitle("Thông báo mua gói hóa đơn thành công");
-        template.setStatus((byte) 1);
-        template.setSystem((byte) 0);
-        template.setContent(defaultMailTemplate());
-        mailTemplateRepository.save(template);
-    }
-
-    private String defaultMailTemplate() {
-        return """
-                <div style="background:#eeeeee;padding:24px 0;font-family:Roboto,Helvetica,Arial,sans-serif;color:#212b35">
-                  <div style="background:#ffffff;margin:0 auto;max-width:600px;padding:28px">
-                    <p style="font-size:16px;margin:0 0 16px">Xin chào [NAME],</p>
-                    <p style="font-size:14px;line-height:24px;margin:0 0 18px">Hệ thống đã ghi nhận giao dịch mua gói hóa đơn của quý khách.</p>
-                    <table style="width:100%;border-collapse:collapse;font-size:14px;line-height:22px">
-                      <tr><td style="padding:8px;border-bottom:1px solid #edf2f7">Công ty</td><td style="padding:8px;border-bottom:1px solid #edf2f7"><strong>[COMPANY]</strong></td></tr>
-                      <tr><td style="padding:8px;border-bottom:1px solid #edf2f7">Gói hóa đơn</td><td style="padding:8px;border-bottom:1px solid #edf2f7">[PACKAGE_NAME]</td></tr>
-                      <tr><td style="padding:8px;border-bottom:1px solid #edf2f7">Số hóa đơn</td><td style="padding:8px;border-bottom:1px solid #edf2f7">[INVOICE_QUANTITY]</td></tr>
-                      <tr><td style="padding:8px;border-bottom:1px solid #edf2f7">Tổng thanh toán</td><td style="padding:8px;border-bottom:1px solid #edf2f7"><strong>[TOTAL_PRICE]</strong></td></tr>
-                      <tr><td style="padding:8px;border-bottom:1px solid #edf2f7">Phương thức</td><td style="padding:8px;border-bottom:1px solid #edf2f7">[PAYMENT_METHOD]</td></tr>
-                      <tr><td style="padding:8px;border-bottom:1px solid #edf2f7">Mã giao dịch</td><td style="padding:8px;border-bottom:1px solid #edf2f7">[PAYMENT_CODE]</td></tr>
-                    </table>
-                    <p style="font-size:14px;line-height:24px;margin:18px 0 0">Số hóa đơn còn lại hiện tại: <strong>[REMAINING_INVOICES]</strong>.</p>
-                    <p style="font-size:14px;line-height:24px;margin:18px 0 0">Đây là mail tự động từ hệ thống. Vui lòng không trả lời mail này.</p>
-                    <p style="font-size:14px;margin:18px 0 0">Trân trọng!</p>
-                  </div>
-                  <div style="margin:0 auto;max-width:600px;padding:12px 28px;text-align:center;color:#555;font-size:12px">Giải Pháp Hóa Đơn Điện Tử Thông Minh được cung cấp bởi P.A Việt Nam</div>
-                </div>
-                """;
-    }
-
-    private String fallbackMailBody(Map<String, String> vars) {
-        return "<p>Xin chào " + vars.get("NAME") + ",</p>"
-                + "<p>Quý khách đã mua thành công gói " + vars.get("PACKAGE_NAME")
-                + " với số lượng " + vars.get("INVOICE_QUANTITY") + " hóa đơn.</p>";
-    }
-
     private void ensureDefaultPackage() {
-        ensureBuyInvoiceMailTemplateIfPossible();
         if (packageRepository.count() > 0) {
             return;
         }
@@ -1321,16 +1267,6 @@ public class InvoicePackageServiceImpl implements InvoicePackageService {
         sample.setStatus(1);
         sample.setDisplayOrder(1);
         packageRepository.save(sample);
-    }
-
-    private void ensureBuyInvoiceMailTemplateIfPossible() {
-        if (mailTemplateRepository.findSystemByKey(MAIL_KEY) != null) {
-            return;
-        }
-        List<CompanyEntity> companies = companyRepository.findAll(PageRequest.of(0, 1)).getContent();
-        if (!companies.isEmpty()) {
-            ensureBuyInvoiceMailTemplate(companies.get(0));
-        }
     }
 
     private InvoicePackageResponseDTO toPackageDto(InvoicePackageEntity entity) {

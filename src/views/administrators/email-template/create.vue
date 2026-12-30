@@ -204,6 +204,7 @@ export default {
       ],
 
       editorConfig: {
+        license_key: 'gpl',
         height: 500,
         menubar: false,
         skin: false,

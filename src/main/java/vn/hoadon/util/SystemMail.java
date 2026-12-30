@@ -7,6 +7,7 @@ public final class SystemMail {
     public static final long COMPANY_ID = 1L;
 
     private static final Set<String> COMPANY_ONE_KEYS = Set.of(
+            "ISSUE_INVOICE_MAIL",
             "ACCOUNT_INFO_MAIL",
             "LOGIN_INFO_MAIL",
             "REGISTER_OTP_MAIL",
