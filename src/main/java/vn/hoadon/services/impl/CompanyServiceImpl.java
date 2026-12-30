@@ -16,6 +16,7 @@ import vn.hoadon.entity.CompanyRegistrationRequestEntity;
 import vn.hoadon.entity.UserEntity;
 import vn.hoadon.messaging.MailJobMessage;
 import vn.hoadon.repositories.CompanyRepository;
+import vn.hoadon.repositories.CompanyRegistrationRequestRepository;
 import vn.hoadon.repositories.UserRepository;
 import vn.hoadon.security.UserRoles;
 import vn.hoadon.services.CompanyService;
@@ -42,6 +43,9 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private CompanyRegistrationRequestRepository registrationRequestRepository;
 
     @Autowired
     private MailQueueService mailQueueService;
@@ -94,17 +98,21 @@ public class CompanyServiceImpl implements CompanyService {
         CompanyEntity existing = repo.findById(company.getId())
                 .orElseThrow(() -> new RuntimeException("Company not found"));
 
-        if (company.getTaxcode() != null) existing.setTaxcode(company.getTaxcode());
+        if (company.getTaxcode() != null) {
+            String taxcode = normalizeTaxcode(company.getTaxcode());
+            if (repo.existsByTaxcodeAndStatusInAndIdNot(taxcode, List.of(0, 1), existing.getId())) {
+                throw new IllegalArgumentException("Mã số thuế đã được sử dụng");
+            }
+            existing.setTaxcode(taxcode);
+        }
         if (company.getEmail() != null) existing.setEmail(company.getEmail());
         if (company.getHotline() != null) existing.setHotline(company.getHotline());
         if (company.getStatus() != null) {
             if (Integer.valueOf(1).equals(company.getStatus())
                     && (existing.getActivatedAt() == null || !Integer.valueOf(1).equals(existing.getStatus()))) {
-                throw new IllegalArgumentException("Chỉ được kích hoạt từ kết quả chấp nhận tờ khai đăng ký lần đầu");
+                throw new IllegalArgumentException("Chỉ được kích hoạt từ kết quả chấp nhận tờ khai");
             }
-            if (Integer.valueOf(2).equals(company.getStatus()) && existing.getActivatedAt() != null) {
-                existing.setStatus(2);
-            } else if (Integer.valueOf(0).equals(company.getStatus())) {
+            if (Integer.valueOf(0).equals(company.getStatus())) {
                 existing.setStatus(0);
             } else if (!Integer.valueOf(1).equals(company.getStatus())) {
                 throw new IllegalArgumentException("Trạng thái công ty không hợp lệ");
@@ -125,13 +133,11 @@ public class CompanyServiceImpl implements CompanyService {
         }
         if (Integer.valueOf(1).equals(status)) {
             if (existing.getActivatedAt() == null || !Integer.valueOf(1).equals(existing.getStatus())) {
-                throw new IllegalArgumentException("Chỉ được kích hoạt từ kết quả chấp nhận tờ khai đăng ký lần đầu");
+                throw new IllegalArgumentException("Chỉ được kích hoạt từ kết quả chấp nhận tờ khai");
             }
             return;
         }
-        if (Integer.valueOf(2).equals(status) && existing.getActivatedAt() != null) {
-            existing.setStatus(2);
-        } else if (Integer.valueOf(0).equals(status)) {
+        if (Integer.valueOf(0).equals(status)) {
             existing.setStatus(0);
         } else {
             throw new IllegalArgumentException("Trạng thái công ty không hợp lệ");
@@ -213,7 +219,10 @@ public class CompanyServiceImpl implements CompanyService {
             throw new IllegalArgumentException("Hồ sơ đăng ký không hợp lệ");
         }
         String taxcode = normalizeTaxcode(request.getTaxcode());
-        CompanyEntity existing = repo.findByTaxcode(taxcode).orElse(null);
+        CompanyEntity existing = repo.findByTaxcodeOrderByIdDesc(taxcode).stream()
+                .filter(item -> Integer.valueOf(0).equals(item.getStatus())
+                        || Integer.valueOf(1).equals(item.getStatus()))
+                .findFirst().orElse(null);
         if (existing != null) {
             if (request.getCompanyId() != null && request.getCompanyId().equals(existing.getId())) {
                 return new RegistrationCompletion(existing, findCompanyAdmin(existing.getId()).map(UserEntity::getUsername).orElse(null));
@@ -229,11 +238,9 @@ public class CompanyServiceImpl implements CompanyService {
         company.setEmail(request.getEmail());
         company.setHotline(request.getPhone());
         company.setContactName(request.getContactName());
-        company.setContactMail(request.getEmail());
         company.setContactPhone(request.getPhone());
         company.setStatus(2);
         company.setActivatedAt(null);
-        company.setActivationDeadline(now.plusHours(72));
         company = repo.saveAndFlush(company);
 
         String rawPassword = generateStrongPassword(14);
@@ -275,6 +282,20 @@ public class CompanyServiceImpl implements CompanyService {
         company.setStatus(1);
         company.setActivatedAt(LocalDateTime.now());
         repo.save(company);
+        registrationRequestRepository.findFirstByCompanyIdOrderByIdDesc(company.getId()).ifPresent(request -> {
+            request.setStatus(3);
+            registrationRequestRepository.save(request);
+        });
+        List<CompanyEntity> pendingDuplicates = repo.findByTaxcodeAndStatusAndIdNot(
+                normalizeTaxcode(company.getTaxcode()), 2, company.getId());
+        for (CompanyEntity duplicate : pendingDuplicates) {
+            duplicate.setStatus(-1);
+            repo.save(duplicate);
+            registrationRequestRepository.findFirstByCompanyIdOrderByIdDesc(duplicate.getId()).ifPresent(request -> {
+                request.setStatus(2);
+                registrationRequestRepository.save(request);
+            });
+        }
         return true;
     }
 

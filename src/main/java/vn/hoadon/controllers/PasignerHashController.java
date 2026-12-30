@@ -172,7 +172,7 @@ public class PasignerHashController {
                 RegisterInvoiceEntity register = registerInvoiceRepository.findById(id).orElse(null);
                 if (register == null || !Objects.equals(register.getCompanyId(), item.getCompanyId())) continue;
                 CompanyEntity company = companyRepository.findById(item.getCompanyId()).orElse(null);
-                if (company == null || (Integer.valueOf(2).equals(company.getStatus()) && !Integer.valueOf(1).equals(register.getDeclarationType()))) continue;
+                if (company == null) continue;
                 if (register.getStatus() != null && register.getStatus() != 0) continue;
                 if (!isValidSignedRegisterXml(signedXml, company, register, item)) continue;
                 if (registerInvoiceService.attachSignedXml(id, signedXml, "X509").isPresent()) signed++;

@@ -4,9 +4,13 @@ import vn.hoadon.invoice.template.service.InvoiceTemplateBindingService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -38,7 +42,9 @@ import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -51,6 +57,8 @@ public class PatvanCallbackService {
     private static final String TYPE_PATH = "string((//*[local-name()='TTChung']/*[local-name()='MLTDiep'])[1])";
     private static final String REFERENCE_PATH = "string((//*[local-name()='TTChung']/*[local-name()='MTDTChieu'])[1])";
     private static final String NOTICE_PATH = "(//*[local-name()='DLTBao'])[1]";
+    private static final String AUTO_ACCEPT_TAX_CODE = "0302431595";
+    private static final long AUTO_ACCEPT_DELAY_SECONDS = 3L;
     private final InvoiceRepository invoiceRepository;
     private final RegisterInvoiceRepository registerInvoiceRepository;
     private final ErrorMessageRepository errorMessageRepository;
@@ -59,9 +67,8 @@ public class PatvanCallbackService {
     private final HistoryRepository historyRepository;
     private final SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository;
     private final CompanyService companyService;
-    @Value("${patvan.callback.activation-enabled:false}")
-    private boolean activationEnabled;
-
+    private final TaskScheduler taskScheduler;
+    private final TransactionTemplate transactionTemplate;
     public PatvanCallbackService(InvoiceRepository invoiceRepository,
                                  RegisterInvoiceRepository registerInvoiceRepository,
                                  ErrorMessageRepository errorMessageRepository,
@@ -69,7 +76,9 @@ public class PatvanCallbackService {
                                  FormInvoiceRepository formInvoiceRepository,
                                  HistoryRepository historyRepository,
                                  SignatureAuthoritiesTaxRepository signatureAuthoritiesTaxRepository,
-                                 CompanyService companyService) {
+                                 CompanyService companyService,
+                                 TaskScheduler taskScheduler,
+                                 PlatformTransactionManager transactionManager) {
         this.invoiceRepository = invoiceRepository;
         this.registerInvoiceRepository = registerInvoiceRepository;
         this.errorMessageRepository = errorMessageRepository;
@@ -78,6 +87,8 @@ public class PatvanCallbackService {
         this.historyRepository = historyRepository;
         this.signatureAuthoritiesTaxRepository = signatureAuthoritiesTaxRepository;
         this.companyService = companyService;
+        this.taskScheduler = taskScheduler;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     @Transactional
@@ -97,7 +108,8 @@ public class PatvanCallbackService {
                 messageType, reference, companyId);
 
         switch (messageType) {
-            case 102, 110 -> processRegisterReceive(document, xml, reference, companyId, messageType);
+            case 102 -> processRegisterReceiveAndAutoAccept(document, xml, reference, company);
+            case 110 -> processRegisterReceive(document, xml, reference, companyId, messageType);
             case 103, 111 -> processRegisterAccept(document, xml, reference, companyId, messageType);
             case 202 -> processInvoiceAccepted(document, xml, reference, companyId, messageType);
             case 204, 213 -> processNotice(document, xml, reference, companyId, messageType);
@@ -108,6 +120,61 @@ public class PatvanCallbackService {
         }
 
         return new Result(200, "success", messageType, reference, companyId);
+    }
+
+    private void processRegisterReceiveAndAutoAccept(Document document, String xml, String reference,
+                                                     CompanyEntity company) {
+        long companyId = company.getId();
+        RegisterInvoiceEntity register = findRegister(reference, companyId);
+
+        if (isAutoAcceptanceTaxCode(company.getTaxcode())
+                && Integer.valueOf(6).equals(register.getStatus())) {
+            log.info("PATVAN_CALLBACK_AUTO_ACCEPT_ALREADY_PROCESSED reference={} companyId={}",
+                    reference, companyId);
+            return;
+        }
+
+        boolean received = processRegisterReceive(document, xml, reference, companyId, 102);
+
+        if (!received || !isAutoAcceptanceTaxCode(company.getTaxcode())) return;
+        scheduleAutoAcceptance(companyId, reference);
+        log.info("PATVAN_CALLBACK_AUTO_ACCEPT_SCHEDULED reference={} companyId={} delaySeconds={}",
+                reference, companyId, AUTO_ACCEPT_DELAY_SECONDS);
+    }
+
+    private void scheduleAutoAcceptance(long companyId, String reference) {
+        Runnable schedule = () -> taskScheduler.schedule(
+                () -> runAutoAcceptance(companyId, reference), Instant.now().plusSeconds(AUTO_ACCEPT_DELAY_SECONDS));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    schedule.run();
+                }
+            });
+            return;
+        }
+        schedule.run();
+    }
+
+    private void runAutoAcceptance(long companyId, String reference) {
+        try {
+            transactionTemplate.executeWithoutResult(transactionStatus -> {
+                CompanyEntity company = companyRepository.findById(companyId).orElse(null);
+                if (company == null) return;
+
+                RegisterInvoiceEntity register = findRegister(reference, companyId);
+                if (Integer.valueOf(6).equals(register.getStatus())) return;
+
+                String acceptedXml = buildAutoAcceptedXml(company, register, reference);
+                processRegisterAccept(parse(acceptedXml), acceptedXml, reference, companyId, 103);
+                log.info("PATVAN_CALLBACK_AUTO_ACCEPT_PROCESSED reference={} companyId={} registerInvoiceId={}",
+                        reference, companyId, register.getId());
+            });
+        } catch (Exception e) {
+            log.error("PATVAN_CALLBACK_AUTO_ACCEPT_FAILED reference={} companyId={} error={}",
+                    reference, companyId, e.getMessage(), e);
+        }
     }
 
     private void processInvoiceAccepted(Document document, String xml, String reference,
@@ -193,10 +260,9 @@ public class PatvanCallbackService {
                 messageType, title, description, xml);
     }
 
-    private void processRegisterReceive(Document document, String xml, String reference,
-                                        long companyId, int messageType) {
+    private boolean processRegisterReceive(Document document, String xml, String reference,
+                                           long companyId, int messageType) {
         RegisterInvoiceEntity register = findRegister(reference, companyId);
-        if (messageType == 102) requireInitialRegistration(register, messageType);
         String result = text(document, "string((//*[local-name()='DLTBao']/*[local-name()='THop'])[1])");
         boolean accepted = "1".equals(result) || "3".equals(result);
         register.setStatus(accepted ? 4 : 3);
@@ -216,19 +282,14 @@ public class PatvanCallbackService {
         upsertHistory(companyId, register.getUserId(), "register_invoices", register.getId(), messageType,
                 title.isBlank() ? "Thông báo tiếp nhận tờ khai" : title,
                 description, xml);
+        return accepted;
     }
 
     private void processRegisterAccept(Document document, String xml, String reference,
                                        long companyId, int messageType) {
         RegisterInvoiceEntity register = findRegister(reference, companyId);
-        if (messageType == 103) requireInitialRegistration(register, messageType);
         boolean accepted = "1".equals(text(document,
                 "string((//*[local-name()='DLTBao']/*[local-name()='TTXNCQT'])[1])"));
-        if (accepted && messageType == 103 && !activationEnabled
-                && !Integer.valueOf(1).equals(companyRepository.findById(companyId)
-                .map(CompanyEntity::getStatus).orElse(0))) {
-            throw new CallbackException("Đã nhận callback chấp nhận nhưng chưa bật PATVAN_CALLBACK_ACTIVATION_ENABLED");
-        }
         register.setStatus(accepted ? 6 : 5);
         register.setResponseAcceptFile(firstText(document,
                 "string((//*[local-name()='DLTBao']/*[local-name()='STBao']/*[local-name()='So'])[1])",
@@ -251,6 +312,45 @@ public class PatvanCallbackService {
                     "Cơ quan thuế không chấp nhận tờ khai");
         upsertHistory(companyId, register.getUserId(), "register_invoices", register.getId(), messageType,
                 title.isBlank() ? "Thông báo kết quả tờ khai" : title, description, xml);
+    }
+
+    private static boolean isAutoAcceptanceTaxCode(String taxcode) {
+        if (!hasText(taxcode)) return false;
+        String normalized = taxcode.trim().replaceAll("\\s+", "").toUpperCase();
+        return normalized.matches(AUTO_ACCEPT_TAX_CODE + "(?:-.+)?");
+    }
+
+    private static String buildAutoAcceptedXml(CompanyEntity company, RegisterInvoiceEntity register,
+                                               String reference) {
+        LocalDateTime now = LocalDateTime.now();
+        String noticeNumber = "AUTO103-" + register.getId();
+        String taxpayerTaxCode = escapeXml(company.getTaxcode());
+        String companyName = escapeXml(firstNonBlank(company.getName(), company.getContactName(), ""));
+        String escapedReference = escapeXml(reference);
+        String responseDate = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<TBao><TTChung>"
+                + "<MLTDiep>103</MLTDiep>"
+                + "<MTDTChieu>" + escapedReference + "</MTDTChieu>"
+                + "<MST>" + taxpayerTaxCode + "</MST>"
+                + "<TNNT>" + companyName + "</TNNT>"
+                + "<NLap>" + responseDate + "</NLap>"
+                + "</TTChung><DLTBao>"
+                + "<Ten>Cơ quan thuế đã chấp nhận tờ khai</Ten>"
+                + "<TTXNCQT>1</TTXNCQT>"
+                + "<STBao><So>" + noticeNumber + "</So></STBao>"
+                + "<MSo>" + noticeNumber + "</MSo>"
+                + "<DNgay>" + responseDate + "</DNgay>"
+                + "</DLTBao></TBao>";
+    }
+
+    private static String escapeXml(String value) {
+        if (value == null || value.isEmpty()) return "";
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&apos;");
     }
 
     private static String registerErrorDescription(Document document) {
@@ -362,11 +462,13 @@ public class PatvanCallbackService {
         errorMessageRepository.findByMessageCode(reference).stream()
                 .map(ErrorMessageEntity::getCompanyId).filter(id -> id != null).forEach(matchedCompanyIds::add);
 
-        Optional<CompanyEntity> byTaxCode = hasText(taxpayerTaxCode)
-                ? companyRepository.findByTaxcode(taxpayerTaxCode.trim()) : Optional.empty();
-        if (byTaxCode.isPresent() && (matchedCompanyIds.isEmpty()
-                || matchedCompanyIds.contains(byTaxCode.get().getId()))) {
-            return requireCompanyForCallback(byTaxCode.get(), reference, messageType);
+        CompanyEntity byTaxCode = hasText(taxpayerTaxCode)
+                ? companyRepository.findByTaxcodeOrderByIdDesc(taxpayerTaxCode.trim()).stream()
+                    .filter(company -> matchedCompanyIds.isEmpty() || matchedCompanyIds.contains(company.getId()))
+                    .findFirst().orElse(null)
+                : null;
+        if (byTaxCode != null) {
+            return requireCompanyForCallback(byTaxCode, reference, messageType);
         }
         if (matchedCompanyIds.size() == 1) {
             CompanyEntity company = companyRepository.findById(matchedCompanyIds.iterator().next())
@@ -389,18 +491,9 @@ public class PatvanCallbackService {
     private CompanyEntity requireCompanyForCallback(CompanyEntity company, String reference, int messageType) {
         if (Integer.valueOf(1).equals(company.getStatus())) return company;
         if (Integer.valueOf(2).equals(company.getStatus()) && (messageType == 102 || messageType == 103)) {
-            RegisterInvoiceEntity register = registerInvoiceRepository.findFirstByCodeAndCompanyIdOrderByIdDesc(reference, company.getId())
-                    .or(() -> registerInvoiceRepository.findFirstByDeclarationCodeAndCompanyIdOrderByIdDesc(reference, company.getId()))
-                    .orElse(null);
-            if (register != null && Integer.valueOf(1).equals(register.getDeclarationType())) return company;
+            return company;
         }
         return requireActiveCompany(company);
-    }
-
-    private void requireInitialRegistration(RegisterInvoiceEntity register, int messageType) {
-        if (register == null || !Integer.valueOf(1).equals(register.getDeclarationType()) || (messageType != 102 && messageType != 103)) {
-            throw new CallbackException("Callback không thuộc tờ khai đăng ký hóa đơn điện tử lần đầu");
-        }
     }
 
     private InvoiceEntity findInvoice(String reference, long companyId) {

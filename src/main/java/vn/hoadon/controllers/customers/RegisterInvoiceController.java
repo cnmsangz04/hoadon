@@ -22,12 +22,16 @@ import vn.hoadon.dto.registerinvoice.RegisterInvoicePrefillDto;
 import vn.hoadon.dto.registerinvoice.RegisterInvoiceUpsertRequest;
 import vn.hoadon.entity.CompanyEntity;
 import vn.hoadon.entity.HashInvoiceEntity;
+import vn.hoadon.entity.LegalRepresentativeEntity;
 import vn.hoadon.entity.RegisterInvoiceEntity;
 import vn.hoadon.entity.UserEntity;
 import vn.hoadon.repositories.CompanyRepository;
 import vn.hoadon.repositories.HashInvoiceRepository;
+import vn.hoadon.repositories.LegalRepresentativeRepository;
+import vn.hoadon.repositories.RegisterInvoiceRepository;
 import vn.hoadon.services.RegisterInvoiceService;
 import vn.hoadon.services.HistoryService;
+import vn.hoadon.services.TaxAuthorityService;
 import vn.hoadon.dto.history.HistoryDto;
 import vn.hoadon.services.patvan.PatvanMessageType;
 import vn.hoadon.services.patvan.PatvanPostResult;
@@ -49,6 +53,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @RestController
@@ -60,9 +65,13 @@ public class RegisterInvoiceController extends BaseController {
     );
     private static final String REGISTER_IMPORT_DIR = "importtokhai";
     private static final String REGISTER_TEMPLATE_FILE = "mau-import-to-khai.xlsx";
+    private static final long REGISTER_TEMPLATE_OWNER_ID = 1L;
 
     private final RegisterInvoiceService service;
     private final CompanyRepository companyRepository;
+    private final LegalRepresentativeRepository legalRepresentativeRepository;
+    private final RegisterInvoiceRepository registerInvoiceRepository;
+    private final TaxAuthorityService taxAuthorityService;
     private final PatvanTransmissionService patvanTransmissionService;
     private final RegisterInvoiceDocumentService documentService;
     @Autowired private HashInvoiceRepository hashInvoiceRepository;
@@ -75,10 +84,16 @@ public class RegisterInvoiceController extends BaseController {
 
     public RegisterInvoiceController(RegisterInvoiceService service,
                                      CompanyRepository companyRepository,
+                                     LegalRepresentativeRepository legalRepresentativeRepository,
+                                     RegisterInvoiceRepository registerInvoiceRepository,
+                                     TaxAuthorityService taxAuthorityService,
                                      PatvanTransmissionService patvanTransmissionService,
                                      RegisterInvoiceDocumentService documentService) {
         this.service = service;
         this.companyRepository = companyRepository;
+        this.legalRepresentativeRepository = legalRepresentativeRepository;
+        this.registerInvoiceRepository = registerInvoiceRepository;
+        this.taxAuthorityService = taxAuthorityService;
         this.patvanTransmissionService = patvanTransmissionService;
         this.documentService = documentService;
     }
@@ -139,12 +154,12 @@ public class RegisterInvoiceController extends BaseController {
         res.put("legalNationalityName", dto.getLegalNationalityName());
         res.put("legalDateOfBirth", dto.getLegalDateOfBirth());
         res.put("legalGender", dto.getLegalGender());
-        Map<String, Object> company = new HashMap<>();
-        company.put("name", dto.getCompanyName());
-        company.put("email", dto.getContactEmail());
-        company.put("address", dto.getContactAddress());
-        company.put("taxCode", dto.getTaxCode());
-        res.put("company", company);
+        Map<String, Object> companyData = new HashMap<>();
+        companyData.put("name", dto.getCompanyName());
+        companyData.put("email", dto.getContactEmail());
+        companyData.put("address", dto.getContactAddress());
+        companyData.put("taxCode", dto.getTaxCode());
+        res.put("company", companyData);
         Map<String, Object> legal = new HashMap<>();
         legal.put("fullname", dto.getLegalFullname());
         legal.put("phone", dto.getLegalPhone());
@@ -155,7 +170,31 @@ public class RegisterInvoiceController extends BaseController {
         legal.put("date_of_birth", dto.getLegalDateOfBirth());
         legal.put("gender", dto.getLegalGender());
         res.put("legalRepresentative", legal);
+        companyRepository.findById(user.getCompanyId()).ifPresent(currentCompany -> {
+            res.put("taxAuthorityCityCode", currentCompany.getTaxAuthorityCity() == null ? null : currentCompany.getTaxAuthorityCity().getCode());
+            res.put("taxAuthorityNameCode", currentCompany.getTaxAuthority() == null ? null : currentCompany.getTaxAuthority().getCode());
+        });
         return ResponseEntity.ok(res);
+    }
+
+    @GetMapping("/declaration-profile/options")
+    public ResponseEntity<Map<String, Object>> declarationProfileOptions() {
+        permission("register-invoice-save");
+        List<Map<String, Object>> cities = taxAuthorityService.listCities().stream()
+                .map(item -> Map.<String, Object>of("value", item.getCode(), "text", item.getName()))
+                .toList();
+        return ResponseEntity.ok(Map.of("cities", cities));
+    }
+
+    @GetMapping("/declaration-profile/authorities")
+    public ResponseEntity<List<Map<String, Object>>> declarationProfileAuthorities(@RequestParam Integer parentCode) {
+        permission("register-invoice-save");
+        Optional<vn.hoadon.entity.TaxAuthorityEntity> city = taxAuthorityService.findByCode(parentCode);
+        if (city.isEmpty()) return ResponseEntity.ok(List.of());
+        List<Map<String, Object>> authorities = taxAuthorityService.listByParentActive(city.get().getId()).stream()
+                .map(item -> Map.<String, Object>of("value", item.getCode(), "text", item.getName()))
+                .toList();
+        return ResponseEntity.ok(authorities);
     }
 
     @GetMapping("/template")
@@ -164,10 +203,8 @@ public class RegisterInvoiceController extends BaseController {
         UserEntity user = currentUser();
         if (user == null || user.getCompanyId() == null) return ResponseEntity.status(403).build();
         try {
-            Path template = UploadPath.resolveCompanyTypeDir(user.getCompanyId(), REGISTER_IMPORT_DIR)
-                    .resolve(REGISTER_TEMPLATE_FILE)
-                    .normalize();
-            if (!Files.exists(template) || !Files.isRegularFile(template)) {
+            Path template = findRegisterImportTemplate();
+            if (template == null) {
                 return ResponseEntity.status(404).body("Chưa có file mẫu import tờ khai");
             }
             return ResponseEntity.ok()
@@ -179,6 +216,13 @@ public class RegisterInvoiceController extends BaseController {
         } catch (Exception ex) {
             return ResponseEntity.status(500).body("Không thể đọc file mẫu import tờ khai");
         }
+    }
+
+    private Path findRegisterImportTemplate() throws java.io.IOException {
+        Path defaultTemplate = UploadPath.resolveCompanyTypeDir(REGISTER_TEMPLATE_OWNER_ID, REGISTER_IMPORT_DIR)
+                .resolve(REGISTER_TEMPLATE_FILE)
+                .normalize();
+        return Files.isRegularFile(defaultTemplate) ? defaultTemplate : null;
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -282,8 +326,77 @@ public class RegisterInvoiceController extends BaseController {
         return hasValue ? List.of(item) : List.of();
     }
 
+    @PostMapping("/declaration-profile")
+    @Transactional
+    public ResponseEntity<?> updateDeclarationProfile(@RequestBody Map<String, Object> body) {
+        permission("register-invoice-save");
+        UserEntity user = currentUser();
+        if (user == null || user.getCompanyId() == null) return ResponseEntity.status(403).build();
+        CompanyEntity company = companyRepository.findById(user.getCompanyId()).orElse(null);
+        if (company == null || company.getDeletedAt() != null) return ResponseEntity.notFound().build();
+
+        Map<String, Object> values = body == null ? Collections.emptyMap() : body;
+        String companyName = text(values.get("companyName"));
+        String companyAddress = text(values.get("companyAddress"));
+        String companyEmail = text(values.get("companyEmail"));
+        String representName = text(values.get("representName"));
+        String representPhone = text(values.get("representPhone"));
+        String citizenId = text(values.get("representCitizenIdent"));
+        String nationalityCode = text(values.get("representNationalityCode")).toUpperCase(Locale.ROOT);
+        String nationalityName = text(values.get("representNationalityName"));
+        LocalDate dateOfBirth = parseDate(text(values.get("representDateBirth")), null);
+        Integer gender = toInteger(values.get("representGender"));
+        Integer cityCode = toInteger(values.get("taxAuthorityCity"));
+        Integer authorityCode = toInteger(values.get("taxAuthorityName"));
+
+        Map<String, String> errors = new LinkedHashMap<>();
+        addRequired(errors, "companyName", companyName, "tên đơn vị");
+        addRequired(errors, "companyAddress", companyAddress, "địa chỉ");
+        addRequired(errors, "companyEmail", companyEmail, "email đơn vị");
+        addRequired(errors, "representName", representName, "họ và tên người đại diện");
+        addRequired(errors, "representPhone", representPhone, "điện thoại người đại diện");
+        addRequired(errors, "representCitizenIdent", citizenId, "căn cước công dân");
+        addRequired(errors, "representNationalityCode", nationalityCode, "mã quốc tịch");
+        addRequired(errors, "representNationalityName", nationalityName, "quốc tịch");
+        if (dateOfBirth == null) errors.put("representDateBirth", "Vui lòng nhập ngày sinh người đại diện");
+        if (gender == null || (gender != 0 && gender != 1)) errors.put("representGender", "Vui lòng chọn giới tính");
+        if (cityCode == null || taxAuthorityService.findByCode(cityCode).isEmpty()) {
+            errors.put("taxAuthorityCity", "Vui lòng chọn cục thuế Tỉnh/Thành");
+        }
+        if (authorityCode == null || taxAuthorityService.findByCode(authorityCode).isEmpty()) {
+            errors.put("taxAuthorityName", "Vui lòng chọn cơ quan thuế quản lý");
+        }
+        if (!nationalityCode.matches("[A-Z]{2}")) {
+            errors.put("representNationalityCode", "Mã quốc tịch phải gồm 2 chữ cái");
+        }
+        if (nationalityName.length() > 50) {
+            errors.put("representNationalityName", "Quốc tịch không được vượt quá 50 ký tự");
+        }
+        if (!errors.isEmpty()) return profileValidationError(errors);
+
+        company.setName(companyName);
+        company.setContactAddress(companyAddress);
+        company.setContactMail(companyEmail);
+        taxAuthorityService.findByCode(cityCode).ifPresent(company::setTaxAuthorityCity);
+        taxAuthorityService.findByCode(authorityCode).ifPresent(company::setTaxAuthority);
+        companyRepository.save(company);
+
+        LegalRepresentativeEntity representative = legalRepresentativeRepository.findByCompanyId(user.getCompanyId())
+                .orElseGet(LegalRepresentativeEntity::new);
+        representative.setCompanyId(user.getCompanyId());
+        representative.setFullname(representName);
+        representative.setPhone(representPhone);
+        representative.setCitizenId(citizenId);
+        representative.setNationalityCode(nationalityCode);
+        representative.setNationalityName(nationalityName);
+        representative.setDateOfBirth(dateOfBirth);
+        representative.setGender(gender);
+        legalRepresentativeRepository.save(representative);
+        return ResponseEntity.ok(Map.of("message", "Đã cập nhật thông tin Hồ sơ"));
+    }
+
     @PostMapping
-    public ResponseEntity<RegisterInvoiceEntity> create(@RequestBody RegisterInvoiceUpsertRequest req) {
+    public ResponseEntity<?> create(@RequestBody RegisterInvoiceUpsertRequest req) {
         permission("register-invoice-save");
         UserEntity user = currentUser();
         if (user == null || user.getId() == null || user.getCompanyId() == null) {
@@ -294,16 +407,17 @@ public class RegisterInvoiceController extends BaseController {
         if (company == null || company.getDeletedAt() != null || Integer.valueOf(0).equals(company.getStatus())) {
             return ResponseEntity.status(403).build();
         }
-        if (Integer.valueOf(2).equals(company.getStatus()) && !Integer.valueOf(1).equals(req.getDeclarationType() == null ? 1 : req.getDeclarationType())) {
-            return ResponseEntity.badRequest().body(null);
+        Map<String, String> profileErrors = declarationProfileErrors(company, user.getCompanyId());
+        if (!profileErrors.isEmpty()) return profileValidationError(profileErrors);
+        if (Integer.valueOf(2).equals(company.getStatus()) && hasTaxPendingDeclaration(user.getCompanyId())) {
+            return ResponseEntity.status(409).body(Map.of("message", "Tờ khai đang chờ cơ quan thuế phản hồi"));
         }
         entity.setCompanyId(user.getCompanyId());
         entity.setUserId(user.getId());
         entity.setDeclarationCode(null);
         entity.setIdAttr(UUID.randomUUID().toString().replace("-", "").toUpperCase());
         entity.setCode(null);
-        entity.setDeclarationType(Integer.valueOf(2).equals(company.getStatus()) ? 1
-                : (req.getDeclarationType() != null ? req.getDeclarationType() : 1));
+        entity.setDeclarationType(req.getDeclarationType() != null ? req.getDeclarationType() : 1);
         entity.setFormPattern(req.getFormPattern() != null ? req.getFormPattern() : "01/ĐKTĐ-HĐĐT");
         entity.setDeclarationDate(parseDate(req.getDeclarationDate(), LocalDate.now()));
         entity.setCreatePlace(req.getCreatePlace());
@@ -326,7 +440,7 @@ public class RegisterInvoiceController extends BaseController {
     }
 
     @PutMapping("/{id}/get")
-    public ResponseEntity<RegisterInvoiceEntity> update(@PathVariable Long id, @RequestBody RegisterInvoiceUpsertRequest req) {
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody RegisterInvoiceUpsertRequest req) {
         permission("register-invoice-save");
         UserEntity user = currentUser();
         if (user == null || user.getCompanyId() == null) {
@@ -343,6 +457,10 @@ public class RegisterInvoiceController extends BaseController {
         if (existing.getStatus() != null && existing.getStatus() != 0) {
             return ResponseEntity.badRequest().build();
         }
+        CompanyEntity company = companyRepository.findById(user.getCompanyId()).orElse(null);
+        if (company == null || company.getDeletedAt() != null) return ResponseEntity.status(403).build();
+        Map<String, String> profileErrors = declarationProfileErrors(company, user.getCompanyId());
+        if (!profileErrors.isEmpty()) return profileValidationError(profileErrors);
         RegisterInvoiceEntity patch = new RegisterInvoiceEntity();
         patch.setCompanyId(existing.getCompanyId());
         patch.setUserId(existing.getUserId() != null ? existing.getUserId() : user.getId());
@@ -388,11 +506,9 @@ public class RegisterInvoiceController extends BaseController {
             }
         }
         CompanyEntity company = companyRepository.findById(entity.getCompanyId()).orElse(null);
-        if (company == null || (Integer.valueOf(2).equals(company.getStatus()) && !Integer.valueOf(1).equals(entity.getDeclarationType()))) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Tờ khai không thuộc luồng đăng ký lần đầu hợp lệ"));
-        }
-        if (entity.getStatus() == null || entity.getStatus() != 1) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Tờ khai chưa được ký hợp lệ"));
+        if (company == null) return ResponseEntity.badRequest().body(Map.of("message", "Không tìm thấy công ty của tờ khai"));
+        if (entity.getStatus() == null || (entity.getStatus() != 1 && entity.getStatus() != 2)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tờ khai chưa được ký số hoặc không ở trạng thái được gửi"));
         }
         if (entity.getSignedXml() == null || entity.getSignedXml().isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -599,6 +715,59 @@ public class RegisterInvoiceController extends BaseController {
     private LocalDate parseDate(String v, LocalDate def) {
         if (v == null || v.isBlank()) return def;
         try { return LocalDate.parse(v); } catch (Exception e) { return def; }
+    }
+
+    private String text(Object value) {
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    private Integer toInteger(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.intValue();
+        try { return Integer.valueOf(String.valueOf(value)); } catch (Exception e) { return null; }
+    }
+
+    private void addRequired(Map<String, String> errors, String field, String value, String label) {
+        if (value == null || value.isBlank()) errors.put(field, "Vui lòng nhập " + label);
+    }
+
+    private ResponseEntity<?> profileValidationError(Map<String, String> errors) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("message", "Vui lòng bổ sung thông tin Hồ sơ trước khi lưu tờ khai.");
+        response.put("errors", errors);
+        return ResponseEntity.unprocessableEntity().body(response);
+    }
+
+    private Map<String, String> declarationProfileErrors(CompanyEntity company, Long companyId) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (company == null) return errors;
+        addRequired(errors, "companyName", company.getName(), "tên đơn vị");
+        addRequired(errors, "companyAddress", company.getContactAddress(), "địa chỉ liên hệ");
+        addRequired(errors, "companyEmail", company.getContactMail(), "email liên hệ");
+        if (company.getTaxAuthorityCity() == null) errors.put("taxAuthorityCity", "Vui lòng chọn cục thuế Tỉnh/Thành");
+        if (company.getTaxAuthority() == null) errors.put("taxAuthorityName", "Vui lòng chọn cơ quan thuế quản lý");
+
+        LegalRepresentativeEntity representative = legalRepresentativeRepository.findByCompanyId(companyId).orElse(null);
+        if (representative == null) {
+            errors.put("representative", "Vui lòng bổ sung thông tin người đại diện pháp luật");
+            return errors;
+        }
+        addRequired(errors, "representName", representative.getFullname(), "họ và tên người đại diện");
+        addRequired(errors, "representPhone", representative.getPhone(), "điện thoại người đại diện");
+        addRequired(errors, "representCitizenIdent", representative.getCitizenId(), "căn cước công dân");
+        addRequired(errors, "representNationalityCode", representative.getNationalityCode(), "mã quốc tịch");
+        addRequired(errors, "representNationalityName", representative.getNationalityName(), "quốc tịch");
+        if (representative.getDateOfBirth() == null) errors.put("representDateBirth", "Vui lòng nhập ngày sinh người đại diện");
+        if (representative.getGender() == null) errors.put("representGender", "Vui lòng chọn giới tính");
+        return errors;
+    }
+
+    private boolean hasTaxPendingDeclaration(Long companyId) {
+        return registerInvoiceRepository.findByCompanyIdOrderByCreatedAtDesc(companyId).stream()
+                .findFirst()
+                .map(RegisterInvoiceEntity::getStatus)
+                .map(status -> !Set.of(3, 5).contains(status))
+                .orElse(false);
     }
 
     private List<String> toStringList(Object v) {

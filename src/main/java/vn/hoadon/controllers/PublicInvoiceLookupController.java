@@ -73,9 +73,9 @@ public class PublicInvoiceLookupController {
             return ResponseEntity.status(404).body(Map.of("message", "Không tìm thấy hóa đơn"));
         }
 
-        CompanyEntity company = companyRepository.findByTaxcode(sellerTaxcode).orElse(null);
         Long invoiceCompanyId = invoice.getCompanyId() != null ? invoice.getCompanyId().longValue() : null;
-        if (company == null || invoiceCompanyId == null || !company.getId().equals(invoiceCompanyId)) {
+        CompanyEntity company = invoiceCompanyId == null ? null : companyRepository.findById(invoiceCompanyId).orElse(null);
+        if (company == null || !normalizeTaxcode(company.getTaxcode()).equals(normalizeTaxcode(sellerTaxcode))) {
             return ResponseEntity.status(404).body(Map.of("message", "Không tìm thấy hóa đơn phù hợp với mã số thuế"));
         }
 
@@ -122,6 +122,10 @@ public class PublicInvoiceLookupController {
         if (value == null) return null;
         String text = value.trim();
         return text.isEmpty() ? null : text;
+    }
+
+    private String normalizeTaxcode(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", "").toUpperCase();
     }
 
     private String readCustomerName(String customerJson) {

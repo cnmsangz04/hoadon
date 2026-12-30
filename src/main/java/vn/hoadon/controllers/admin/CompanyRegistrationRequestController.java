@@ -17,11 +17,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.hoadon.controllers.base.BaseController;
 import vn.hoadon.entity.CompanyRegistrationRequestEntity;
+import vn.hoadon.entity.UserEntity;
 import vn.hoadon.repositories.CompanyRegistrationRequestRepository;
+import vn.hoadon.services.CompanyService;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/v1/administrator/company-registration")
@@ -30,6 +34,7 @@ public class CompanyRegistrationRequestController extends BaseController {
     private static final Logger log = LoggerFactory.getLogger(CompanyRegistrationRequestController.class);
 
     @Autowired private CompanyRegistrationRequestRepository repository;
+    @Autowired private CompanyService companyService;
 
     @PostMapping("/list")
     public ResponseEntity<?> list(@RequestBody(required = false) FilterDTO filter,
@@ -64,15 +69,60 @@ public class CompanyRegistrationRequestController extends BaseController {
     }
 
     @PostMapping("/{id}/approve")
+    @Transactional
     public ResponseEntity<?> approve(@PathVariable Long id) {
-        return ResponseEntity.status(410).body(Map.of(
-                "message", "Đường duyệt thủ công đã bị vô hiệu hóa. Doanh nghiệp phải xác thực email bằng OTP."));
+        permission("company-manage");
+        try {
+            CompanyRegistrationRequestEntity request = repository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hồ sơ đăng ký"));
+            if (!Integer.valueOf(0).equals(request.getStatus())) {
+                throw new IllegalArgumentException("Hồ sơ đăng ký đã được xử lý");
+            }
+
+            CompanyService.RegistrationCompletion completion = companyService.completeRegistration(
+                    request, LocalDateTime.now());
+            UserEntity reviewer = currentUser();
+            request.setReviewedAt(LocalDateTime.now());
+            request.setReviewedById(reviewer != null ? reviewer.getId() : null);
+            request.setReviewedByName(resolveReviewerName(reviewer));
+            repository.save(request);
+
+            return ResponseEntity.ok(Map.of(
+                    "message", "Đã duyệt đăng ký, tạo công ty và gửi mail thông tin đăng nhập",
+                    "companyId", completion.company().getId(),
+                    "username", completion.username() == null ? "" : completion.username()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            log.error("Không thể duyệt hồ sơ đăng ký", e);
+            return ResponseEntity.status(500).body(Map.of("message", "Không thể duyệt hồ sơ đăng ký"));
+        }
     }
 
     @PostMapping("/{id}/reject")
+    @Transactional
     public ResponseEntity<?> reject(@PathVariable Long id, @RequestBody(required = false) RejectDTO dto) {
-        return ResponseEntity.status(410).body(Map.of(
-                "message", "Đường xử lý thủ công đã bị vô hiệu hóa. Hồ sơ được xử lý theo xác thực OTP."));
+        permission("company-manage");
+        try {
+            CompanyRegistrationRequestEntity request = repository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hồ sơ đăng ký"));
+            if (!Integer.valueOf(0).equals(request.getStatus())) {
+                throw new IllegalArgumentException("Hồ sơ đăng ký đã được xử lý");
+            }
+            UserEntity reviewer = currentUser();
+            request.setStatus(2);
+            request.setNote(dto != null ? dto.getNote() : null);
+            request.setReviewedAt(LocalDateTime.now());
+            request.setReviewedById(reviewer != null ? reviewer.getId() : null);
+            request.setReviewedByName(resolveReviewerName(reviewer));
+            repository.save(request);
+            return ResponseEntity.ok(Map.of("message", "Đã từ chối đăng ký"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            log.error("Không thể từ chối hồ sơ đăng ký", e);
+            return ResponseEntity.status(500).body(Map.of("message", "Không thể từ chối hồ sơ đăng ký"));
+        }
     }
 
     public static class FilterDTO {
@@ -90,6 +140,12 @@ public class CompanyRegistrationRequestController extends BaseController {
 
         public String getNote() { return note; }
         public void setNote(String note) { this.note = note; }
+    }
+
+    private String resolveReviewerName(UserEntity user) {
+        if (user == null) return null;
+        if (user.getName() != null && !user.getName().isBlank()) return user.getName();
+        return user.getUsername();
     }
 
 }

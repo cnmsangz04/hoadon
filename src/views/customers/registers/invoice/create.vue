@@ -3,10 +3,13 @@
     <!-- Tiêu đề -->
     <div class="page-list-header d-flex align-items-center justify-content-between mb-3">
       <div class="d-flex align-items-center">
-        <h4 class="mb-0 font-weight-bold">Tờ Khai Hóa Đơn Điện Tử</h4>
-        <b-badge class="ml-2" variant="light">{{ isCopyMode ? 'Sao chép' : (frmData.action === 'update' ? 'Cập nhật' : 'Tạo mới') }}</b-badge>
+        <h4 class="mb-0 font-weight-bold">{{ $t('registerInvoice.title') }}</h4>
+        <b-badge class="ml-2" variant="light">{{ isCopyMode ? $t('registerInvoice.copyBadge') : (frmData.action === 'update' ? $t('registerInvoice.updateBadge') : $t('registerInvoice.newBadge')) }}</b-badge>
       </div>
       <div class="register-import-actions">
+        <b-button size="sm" variant="outline-warning" class="mr-2" @click="openDeclarationProfileModal">
+          <i class="fas fa-user-edit mr-1"></i> {{ $t('registerInvoice.addProfile') }}
+        </b-button>
         <input
           ref="registerImport"
           type="file"
@@ -16,15 +19,15 @@
         />
         <b-button size="sm" variant="outline-primary" :disabled="registerTemplateDownloading" @click="downloadRegisterTemplate">
           <b-spinner v-if="registerTemplateDownloading" small class="mr-1"></b-spinner>
-          <i class="fas fa-download mr-1"></i> Tải Excel mẫu
+          <i class="fas fa-download mr-1"></i> {{ $t('registerInvoice.downloadTemplate') }}
         </b-button>
         <b-button size="sm" variant="outline-secondary" @click="chooseRegisterImport">
-          <i class="fas fa-folder-open mr-1"></i> Chọn Excel
+          <i class="fas fa-folder-open mr-1"></i> {{ $t('registerInvoice.chooseExcel') }}
         </b-button>
         <b-button size="sm" variant="primary" :disabled="!registerImportFile || registerImporting" @click="importRegisterExcel">
           <b-spinner v-if="registerImporting" small class="mr-1"></b-spinner>
           <i v-else class="fas fa-file-upload mr-1"></i>
-          {{ registerImporting ? 'Đang import...' : 'Import Excel' }}
+          {{ registerImporting ? $t('registerInvoice.importingExcel') : $t('registerInvoice.importExcel') }}
         </b-button>
       </div>
     </div>
@@ -492,6 +495,100 @@
       </div>
     </b-card>
 
+    <b-modal ref="declarationProfileModal" size="lg" :title="$t('registerInvoice.profileModalTitle')" hide-header-close>
+      <b-form @submit.prevent="saveDeclarationProfile">
+        <b-row>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.companyName')">
+              <b-form-input v-model.trim="declarationProfile.companyName" :state="profileState('companyName')" />
+              <b-form-invalid-feedback>{{ profileError('companyName') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.contactAddress')">
+              <b-form-input v-model.trim="declarationProfile.companyAddress" :state="profileState('companyAddress')" />
+              <b-form-invalid-feedback>{{ profileError('companyAddress') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.contactEmail')">
+              <b-form-input v-model.trim="declarationProfile.companyEmail" type="email" :state="profileState('companyEmail')" />
+              <b-form-invalid-feedback>{{ profileError('companyEmail') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.legalName')">
+              <b-form-input v-model.trim="declarationProfile.representName" :state="profileState('representName')" />
+              <b-form-invalid-feedback>{{ profileError('representName') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.legalPhone')">
+              <b-form-input v-model.trim="declarationProfile.representPhone" :state="profileState('representPhone')" />
+              <b-form-invalid-feedback>{{ profileError('representPhone') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.citizenId')">
+              <b-form-input v-model.trim="declarationProfile.representCitizenIdent" :state="profileState('representCitizenIdent')" />
+              <b-form-invalid-feedback>{{ profileError('representCitizenIdent') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.dateOfBirth')">
+              <manual-date-picker v-model="declarationProfile.representDateBirth" :state="profileState('representDateBirth')" />
+              <b-form-invalid-feedback :state="profileState('representDateBirth')">{{ profileError('representDateBirth') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.gender')">
+              <b-form-select v-model="declarationProfile.representGender" :options="genderOptions" :state="profileState('representGender')" />
+              <b-form-invalid-feedback>{{ profileError('representGender') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.nationality')">
+              <b-form-select
+                v-model="declarationProfile.representNationalityName"
+                :options="nationalityOptions"
+                :state="profileState('representNationalityName')"
+                @change="onDeclarationNationalityChange"
+              />
+              <b-form-invalid-feedback>{{ profileError('representNationalityName') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.nationalityCode')">
+              <b-form-input
+                :value="nationalityCodeForName(declarationProfile.representNationalityName) || declarationProfile.representNationalityCode"
+                :state="profileState('representNationalityCode')"
+                readonly
+              />
+              <b-form-invalid-feedback>{{ profileError('representNationalityCode') }}</b-form-invalid-feedback>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.taxCity')">
+              <v-select v-model="declarationProfile.taxAuthorityCity" :options="taxAuthorityCityOptions" :reduce="option => option.value" label="text" @input="loadDeclarationAuthorities(false)" />
+              <div v-if="profileError('taxAuthorityCity')" class="text-danger small">{{ profileError('taxAuthorityCity') }}</div>
+            </b-form-group>
+          </b-col>
+          <b-col cols="12" md="6">
+            <b-form-group :label="$t('registerInvoice.taxAuthority')">
+              <v-select v-model="declarationProfile.taxAuthorityName" :options="taxAuthorityNameOptions" :reduce="option => option.value" label="text" />
+              <div v-if="profileError('taxAuthorityName')" class="text-danger small">{{ profileError('taxAuthorityName') }}</div>
+            </b-form-group>
+          </b-col>
+        </b-row>
+      </b-form>
+      <template #modal-footer>
+        <b-button size="sm" variant="light" @click="$refs.declarationProfileModal.hide()">{{ $t('registerInvoice.cancel') }}</b-button>
+        <b-button size="sm" variant="primary" :disabled="declarationProfileSaving" @click="saveDeclarationProfile">
+          <b-spinner v-if="declarationProfileSaving" small class="mr-1" /> {{ $t('registerInvoice.saveProfile') }}
+        </b-button>
+      </template>
+    </b-modal>
+
     <!-- Hộp thoại chữ ký số -->
     <b-modal ref="modalSignature" size="lg" no-close-on-esc no-close-on-backdrop hide-header-close @hidden="onSignatureModalHidden">
       <template #modal-title>
@@ -643,6 +740,7 @@ import { firstError, hasErrors, required } from '@/utils/validators'
 import { toastError, toastSuccess, toastWarning } from '@/utils/toast'
 import { confirmUsbTokenSignature, startSignaturePolling } from '@/utils/pasigner'
 import { org_solutions, org_transmits } from '@/utils/registerProviders'
+import { NATIONALITY_OPTIONS } from '@/views/settings/profile/nationalities'
 
 const INTEGRATED_DOCUMENT_FORM_NO_OPTIONS = [
   { value: '1', text: 'Phản ánh loại Hóa đơn điện tử giá trị gia tăng' },
@@ -796,6 +894,31 @@ export default {
       app: { provinces: [] },
       company: { address: '', email: '', name: '', tax_code: '' },
       legalRep: { fullname: '', phone: '', citizen_id: '', passport_no: '', nationality_code: '', nationality_name: '', date_of_birth: null, gender: null },
+      declarationProfile: {
+        companyName: '',
+        companyAddress: '',
+        companyEmail: '',
+        representName: '',
+        representPhone: '',
+        representCitizenIdent: '',
+        representNationalityCode: '',
+        representNationalityName: '',
+        representDateBirth: null,
+        representGender: null,
+        taxAuthorityCity: null,
+        taxAuthorityName: null
+      },
+      declarationProfileErrors: {},
+      declarationProfileSaving: false,
+      taxAuthorityCityOptions: [],
+      taxAuthorityNameOptions: [],
+      nationalityOptions: [
+        { value: '', text: '' },
+        ...NATIONALITY_OPTIONS
+          .slice()
+          .sort((a, b) => a.label.localeCompare(b.label, 'vi', { sensitivity: 'base' }))
+          .map(item => ({ value: item.label, text: item.label, code: item.code }))
+      ],
       errors: {},
       signatureErrors: {},
       options: {
@@ -860,9 +983,8 @@ export default {
         { value: 2, text: 'Thay đổi thông tin' }
       ],
       genderOptions: [
-        { value: 'M', text: 'Nam' },
-        { value: 'F', text: 'Nữ' },
-        { value: 'O', text: 'Khác' }
+        { value: 1, text: 'Nam' },
+        { value: 0, text: 'Nữ' }
       ]
     }
   },
@@ -878,7 +1000,7 @@ export default {
       return Object.values(this.errors || {}).filter(Boolean)
     },
     canSendToTaxAuthority() {
-      return this.frmData.action === 'update' && [1, 3, 4, 5].includes(Number(this.frmData.status))
+      return this.frmData.action === 'update' && [1, 2].includes(Number(this.frmData.status))
     },
     providerOptionsForModal() {
       const options = this.providerModal.type === 'solution'
@@ -960,7 +1082,7 @@ export default {
         document.body.removeChild(link)
         window.URL.revokeObjectURL(url)
       } catch (error) {
-        const message = error?.response?.data?.message || 'Không thể tải file mẫu import tờ khai'
+        const message = error?.response?.data?.message || this.$t('registerInvoice.downloadFailed')
         toastError(message, 'REGISTER_IMPORT_TEMPLATE')
       } finally {
         this.registerTemplateDownloading = false
@@ -984,11 +1106,11 @@ export default {
         this.applyImportedDeclaration(data || {})
         this.registerImportFile = null
         if (this.$refs.registerImport) this.$refs.registerImport.value = ''
-        toastSuccess('Đã import dữ liệu tờ khai vào biểu mẫu')
+        toastSuccess(this.$t('registerInvoice.imported'))
       } catch (error) {
         const body = error?.response?.data
         const message = typeof body === 'string' ? body : body?.message
-        toastError(message || error?.message || 'Không thể import file Excel tờ khai', 'REGISTER_IMPORT')
+        toastError(message || error?.message || this.$t('registerInvoice.importFailed'), 'REGISTER_IMPORT')
       } finally {
         this.registerImporting = false
       }
@@ -1053,6 +1175,46 @@ export default {
       })
       return !hasErrors(this.errors)
     },
+    validateDeclarationProfile() {
+      const profile = this.declarationProfile
+      this.declarationProfileErrors = {}
+      const requiredFields = [
+        ['companyName', this.$t('registerInvoice.required.companyName')],
+        ['companyAddress', this.$t('registerInvoice.required.contactAddress')],
+        ['companyEmail', this.$t('registerInvoice.required.contactEmail')],
+        ['representName', this.$t('registerInvoice.required.legalName')],
+        ['representPhone', this.$t('registerInvoice.required.legalPhone')],
+        ['representCitizenIdent', this.$t('registerInvoice.required.citizenId')],
+        ['representNationalityCode', this.$t('registerInvoice.required.nationalityCode')],
+        ['representNationalityName', this.$t('registerInvoice.required.nationality')],
+        ['representDateBirth', this.$t('registerInvoice.required.dateOfBirth')],
+        ['representGender', this.$t('registerInvoice.required.gender')],
+        ['taxAuthorityCity', this.$t('registerInvoice.required.taxCity')],
+        ['taxAuthorityName', this.$t('registerInvoice.required.taxAuthority')]
+      ]
+      requiredFields.forEach(([field, message]) => {
+        if (profile[field] === null || profile[field] === undefined || String(profile[field]).trim() === '') {
+          this.$set(this.declarationProfileErrors, field, message)
+        }
+      })
+      if (profile.representNationalityCode && !/^[A-Z]{2}$/.test(profile.representNationalityCode)) {
+        this.$set(this.declarationProfileErrors, 'representNationalityCode', this.$t('registerInvoice.nationalityCodeInvalid'))
+      }
+      return Object.keys(this.declarationProfileErrors).length === 0
+    },
+    profileState(field) {
+      return this.declarationProfileErrors[field] ? false : null
+    },
+    profileError(field) {
+      return this.declarationProfileErrors[field] || ''
+    },
+    nationalityCodeForName(name) {
+      const option = this.nationalityOptions.find(item => item.value === name)
+      return option?.code || ''
+    },
+    onDeclarationNationalityChange(name) {
+      this.declarationProfile.representNationalityCode = this.nationalityCodeForName(name)
+    },
     validateDeclarationGroups() {
       const errors = {}
       const valueExists = value => value !== null && value !== undefined && String(value).trim() !== ''
@@ -1107,6 +1269,7 @@ export default {
     },
     bootstrap() {
       this.loadProvinces()
+      this.loadDeclarationProfileOptions()
       const id = this.$route?.params?.id
       const copyFrom = this.$route?.query?.copyFrom
       if (id) {
@@ -1157,6 +1320,56 @@ export default {
         this.app.provinces = []
       }
     },
+    async loadDeclarationProfileOptions() {
+      try {
+        const { data } = await axios.get('/register-invoices/declaration-profile/options')
+        this.taxAuthorityCityOptions = Array.isArray(data?.cities) ? data.cities : []
+        if (this.declarationProfile.taxAuthorityCity) await this.loadDeclarationAuthorities(true)
+      } catch (e) {
+        this.taxAuthorityCityOptions = []
+        this.taxAuthorityNameOptions = []
+      }
+    },
+    async loadDeclarationAuthorities(keepSelection = false) {
+      const selectedAuthority = keepSelection ? this.declarationProfile.taxAuthorityName : null
+      this.declarationProfile.taxAuthorityName = null
+      this.taxAuthorityNameOptions = []
+      if (!this.declarationProfile.taxAuthorityCity) return
+      try {
+        const { data } = await axios.get('/register-invoices/declaration-profile/authorities', {
+          params: { parentCode: this.declarationProfile.taxAuthorityCity }
+        })
+        this.taxAuthorityNameOptions = Array.isArray(data) ? data : []
+        if (selectedAuthority != null && this.taxAuthorityNameOptions.some(item => Number(item.value) === Number(selectedAuthority))) {
+          this.declarationProfile.taxAuthorityName = selectedAuthority
+        }
+      } catch (e) {
+        this.taxAuthorityNameOptions = []
+      }
+    },
+    async openDeclarationProfileModal() {
+      await this.loadPrefill()
+      if (this.declarationProfile.taxAuthorityCity) await this.loadDeclarationAuthorities(true)
+      this.declarationProfileErrors = {}
+      this.$refs.declarationProfileModal.show()
+    },
+    async saveDeclarationProfile() {
+      if (!this.validateDeclarationProfile()) return
+      this.declarationProfileSaving = true
+      try {
+        await axios.post('/register-invoices/declaration-profile', this.declarationProfile, { successMessage: this.$t('registerInvoice.savedProfile') })
+        await this.loadPrefill()
+        this.$refs.declarationProfileModal.hide()
+      } catch (e) {
+        const response = e?.response?.data
+        if (e?.response?.status === 422) {
+          this.declarationProfileErrors = response?.errors || {}
+          toastError(response?.message || 'Thông tin Hồ sơ chưa đầy đủ.', 'REGISTER_PROFILE_INVALID')
+        }
+      } finally {
+        this.declarationProfileSaving = false
+      }
+    },
     async loadPrefill() {
       try {
         const { data } = await axios.get('/register-invoices/prefill')
@@ -1175,6 +1388,20 @@ export default {
         this.legalRep.date_of_birth = legal.date_of_birth || legal.dateOfBirth || data.legalDateOfBirth || null
         this.legalRep.gender = legal.gender != null ? legal.gender : (data.legalGender != null ? data.legalGender : null)
         this.frmData.tax_authority_name = data.taxAuthorityName || ''
+        this.declarationProfile = {
+          companyName: this.company.name,
+          companyAddress: this.company.address,
+          companyEmail: this.company.email,
+          representName: this.legalRep.fullname,
+          representPhone: this.legalRep.phone,
+          representCitizenIdent: this.legalRep.citizen_id,
+          representNationalityName: this.legalRep.nationality_name,
+          representNationalityCode: this.nationalityCodeForName(this.legalRep.nationality_name) || this.legalRep.nationality_code,
+          representDateBirth: this.legalRep.date_of_birth,
+          representGender: this.legalRep.gender,
+          taxAuthorityCity: data.taxAuthorityCityCode || null,
+          taxAuthorityName: data.taxAuthorityNameCode || null
+        }
         if (!this.frmData.create_date) this.frmData.create_date = this.frmData.declaration_date
       } catch (e) {}
     },
@@ -1491,8 +1718,13 @@ export default {
       this.sendToggleC = Array.isArray(sendParsed.c) && sendParsed.c.length > 0
     },
     async onSubmit() {
+      if (!this.validateDeclarationProfile()) {
+        toastWarning(this.$t('registerInvoice.profileRequired'), 'REGISTER_PROFILE_REQUIRED')
+        this.$refs.declarationProfileModal.show()
+        return
+      }
       if (!this.validateRegisterForm()) {
-        this.$bvToast && this.$bvToast.toast(firstError(Object.values(this.errors)) || 'Vui lòng kiểm tra lại tờ khai', { title: 'Lỗi nhập liệu', variant: 'danger', solid: true })
+        this.$bvToast && this.$bvToast.toast(firstError(Object.values(this.errors)) || this.$t('registerInvoice.checkForm'), { title: this.$t('registerInvoice.inputError'), variant: 'danger', solid: true })
         return
       }
       this.btnLoading = true
@@ -1505,6 +1737,11 @@ export default {
           this.$router.push({ name: 'CustomerRegisterInvoiceEdit', params: { id: data.id } })
         }
       } catch (e) {
+        if (e?.response?.status === 422) {
+          this.declarationProfileErrors = e?.response?.data?.errors || {}
+          toastError(e?.response?.data?.message || 'Thông tin Hồ sơ chưa đầy đủ.', 'REGISTER_PROFILE_INVALID')
+          this.$refs.declarationProfileModal.show()
+        }
       } finally {
         this.btnLoading = false
       }
@@ -1726,7 +1963,7 @@ export default {
     },
     onSubmitSignature() {
       if (!this.validateSignatureForm()) {
-        this.$bvToast && this.$bvToast.toast(firstError(Object.values(this.signatureErrors)) || 'Vui lòng kiểm tra lại chữ ký số', { title: 'Lỗi nhập liệu', variant: 'danger', solid: true })
+        this.$bvToast && this.$bvToast.toast(firstError(Object.values(this.signatureErrors)) || this.$t('registerInvoice.signatureCheck'), { title: this.$t('registerInvoice.inputError'), variant: 'danger', solid: true })
         return
       }
       const payload = { ...this.signatureModal }
@@ -1864,7 +2101,7 @@ export default {
       if (!groupKey) return
       const row = { ...this.modalDeclarationGroup.row }
       if (!Object.values(row).some(value => value !== null && value !== undefined && String(value).trim() !== '')) {
-        this.$bvToast && this.$bvToast.toast('Vui lòng nhập thông tin trước khi lưu', { title: 'Lỗi nhập liệu', variant: 'warning', solid: true })
+        this.$bvToast && this.$bvToast.toast(this.$t('registerInvoice.enterBeforeSave'), { title: this.$t('registerInvoice.inputError'), variant: 'warning', solid: true })
         return
       }
       if (!Array.isArray(this.frmData[groupKey])) this.$set(this.frmData, groupKey, [])

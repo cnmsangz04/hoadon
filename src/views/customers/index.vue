@@ -7,7 +7,6 @@
       <div>
         <h2>{{ $t('dashboard.pendingTitle') }}</h2>
         <p>{{ $t('dashboard.pendingText') }}</p>
-        <p v-if="activationDeadline" class="small mb-0">{{ $t('onboarding.activationDeadline') }}: {{ formatDeadline(activationDeadline) }}</p>
         <b-button variant="primary" class="mt-3" to="/register/invoice/list">
           <i class="fas fa-file-signature mr-1"></i>
           {{ $t('onboarding.completeDeclaration') }}
@@ -209,9 +208,6 @@ export default {
     isCompanyPending() {
       const status = this.$app?.info?.company?.status ?? localStorage.getItem('company-status')
       return String(status) === '2'
-    },
-    activationDeadline() {
-      return this.$app?.info?.company?.activationDeadline || null
     },
     totalInvoices() {
       return Number(this.invoiceStats.totalInvoices || 0)

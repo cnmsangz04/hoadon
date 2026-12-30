@@ -250,6 +250,7 @@ export default {
       return [
         { value: null, text: 'Tất cả trạng thái' },
         ...this.statusOptions,
+        { value: -1, text: 'Đã vô hiệu' },
       ]
     },
   },
@@ -313,7 +314,7 @@ export default {
       if (status === 'active') return 1
       if (status === 'inactive') return 0
       const n = Number(status)
-      return [0, 1, 2].includes(n) ? n : fallback
+      return [0, 1, 2, -1].includes(n) ? n : fallback
     },
     companyStatusValue(item) {
       return this.normalizeStatus(item && item.status, 0)
@@ -322,12 +323,14 @@ export default {
       const s = this.companyStatusValue(item)
       if (s === 1) return 'Kích hoạt'
       if (s === 2) return 'Chưa kích hoạt'
+      if (s === -1) return 'Đã vô hiệu'
       return 'Ngưng hoạt động'
     },
     companyStatusVariant(item) {
       const s = this.companyStatusValue(item)
       if (s === 1) return 'success'
       if (s === 2) return 'warning'
+      if (s === -1) return 'danger'
       return 'secondary'
     },
     saveCompany() {

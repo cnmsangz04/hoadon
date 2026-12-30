@@ -20,9 +20,11 @@ public interface CompanyRegistrationRequestRepository
 
     java.util.Optional<CompanyRegistrationRequestEntity> findFirstByChallengeId(String challengeId);
 
-    java.util.Optional<CompanyRegistrationRequestEntity> findFirstByTaxcodeAndStatusOrderByIdDesc(String taxcode, Integer status);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<CompanyRegistrationRequestEntity> findFirstByTaxcodeAndEmailAndStatusOrderByIdDesc(
+            String taxcode, String email, Integer status);
+
+    java.util.Optional<CompanyRegistrationRequestEntity> findFirstByCompanyIdOrderByIdDesc(Long companyId);
 
     long countByLastRequestIpAndOtpSentAtAfter(String lastRequestIp, java.time.LocalDateTime after);
-
-    void deleteByCompanyId(Long companyId);
 }

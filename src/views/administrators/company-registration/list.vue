@@ -88,6 +88,28 @@
           <div class="text-muted small">{{ formatDate(data.item.reviewedAt) }}</div>
         </template>
 
+        <template #cell(option)="data">
+          <b-dropdown
+            v-if="Number(data.item.status) === 0"
+            right
+            size="sm"
+            variant="link"
+            toggle-class="text-decoration-none"
+            no-caret
+            boundary="window"
+          >
+            <template #button-content>
+              <i class="fas fa-ellipsis-h"></i>
+            </template>
+            <b-dropdown-item class="text-center text-success" href="#" @click.prevent="approve(data.item)">
+              Chấp nhận
+            </b-dropdown-item>
+            <b-dropdown-item class="text-center text-danger" href="#" @click.prevent="reject(data.item)">
+              Từ chối
+            </b-dropdown-item>
+          </b-dropdown>
+        </template>
+
       </b-table>
 
       <pagination-bar
@@ -127,6 +149,7 @@ export default {
         { value: 0, text: this.$t('onboarding.registrationPendingEmail') },
         { value: 1, text: this.$t('onboarding.registrationCreated') },
         { value: 2, text: this.$t('onboarding.registrationRejected') },
+        { value: 3, text: this.$t('onboarding.registrationAccepted') },
       ],
       fields: [
         { key: 'id', label: '#', class: 'text-center', thStyle: { width: '70px' } },
@@ -136,6 +159,7 @@ export default {
         { key: 'status', label: 'Trạng thái', class: 'text-center', thStyle: { width: '120px' } },
         { key: 'createdAt', label: 'Ngày đăng ký', thStyle: { width: '160px' } },
         { key: 'reviewed', label: 'Duyệt bởi', thStyle: { width: '170px' } },
+        { key: 'option', label: '', class: 'text-center', thStyle: { width: '70px' } },
       ],
     }
   },
@@ -171,16 +195,42 @@ export default {
     rowNumber(index) {
       return Number(index || 0) + 1 + (this.page - 1) * this.size
     },
+    async approve(item) {
+      if (!window.confirm(`Chấp nhận đăng ký cho ${item.companyName}?`)) return
+      try {
+        const { data } = await axios.post(`/administrator/company-registration/${item.id}/approve`, null, {
+          meta: { suppressGlobalErrorToast: true },
+        })
+        this.$toastr && this.$toastr.success(data?.message || 'Đã chấp nhận đăng ký')
+        this.load()
+      } catch (e) {
+        this.$toastr && this.$toastr.error(e?.response?.data?.message || 'Không thể chấp nhận đăng ký')
+      }
+    },
+    async reject(item) {
+      if (!window.confirm(`Từ chối đăng ký cho ${item.companyName}?`)) return
+      try {
+        const { data } = await axios.post(`/administrator/company-registration/${item.id}/reject`, {}, {
+          meta: { suppressGlobalErrorToast: true },
+        })
+        this.$toastr && this.$toastr.success(data?.message || 'Đã từ chối đăng ký')
+        this.load()
+      } catch (e) {
+        this.$toastr && this.$toastr.error(e?.response?.data?.message || 'Không thể từ chối đăng ký')
+      }
+    },
     statusText(status) {
       const s = Number(status)
       if (s === 1) return this.$t('onboarding.registrationCreated')
       if (s === 2) return this.$t('onboarding.registrationRejected')
+      if (s === 3) return this.$t('onboarding.registrationAccepted')
       return this.$t('onboarding.registrationPendingEmail')
     },
     statusVariant(status) {
       const s = Number(status)
       if (s === 1) return 'success'
       if (s === 2) return 'secondary'
+      if (s === 3) return 'success'
       return 'warning'
     },
     formatDate(value) {

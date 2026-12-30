@@ -120,8 +120,8 @@ public class RegisterInvoiceServiceImpl implements RegisterInvoiceService {
         dto.setTaxCode(company.getTaxcode());
         TaxAuthorityEntity city = company.getTaxAuthorityCity();
         dto.setTaxAuthorityName(city != null ? city.getName() : null);
-        dto.setContactAddress(company.getAddress());
-        dto.setContactEmail(company.getEmail());
+        dto.setContactAddress(company.getContactAddress());
+        dto.setContactEmail(company.getContactMail());
         legalRepresentativeRepository.findByCompanyId(company.getId()).ifPresent(legal -> {
             dto.setLegalFullname(legal.getFullname());
             dto.setLegalPhone(legal.getPhone());
@@ -176,8 +176,8 @@ public class RegisterInvoiceServiceImpl implements RegisterInvoiceService {
         if (company != null) {
             companyName = company.getName() != null ? company.getName() : "";
             taxCode = company.getTaxcode() != null ? company.getTaxcode() : "";
-            contactEmail = company.getEmail();
-            contactAddress = company.getAddress();
+            contactEmail = company.getContactMail();
+            contactAddress = company.getContactAddress();
             TaxAuthorityEntity ta = company.getTaxAuthority();
             if (ta != null) {
                 taxAuthorityCode = ta.getCode() != null ? String.valueOf(ta.getCode()) : "";

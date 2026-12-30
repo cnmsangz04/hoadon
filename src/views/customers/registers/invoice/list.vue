@@ -10,9 +10,9 @@
           <i class="fas fa-sync-alt"></i>
           Làm mới
         </b-button>
-        <b-button size="sm" variant="success" @click="openCreate">
+        <b-button size="sm" :variant="isTaxResponsePending ? 'secondary' : 'success'" :disabled="isTaxResponsePending" @click="openCreate">
           <i class="fas fa-file-alt"></i>
-          Tạo tờ khai
+          Thêm mới
         </b-button>
       </div>
     </div>
@@ -270,17 +270,27 @@ export default {
         { value: 3, text: 'Không tiếp nhận' },
         { value: 4, text: 'Đã tiếp nhận' },
        	{ value: 5, text: 'Không chấp nhận' },
-        { value: 6, text: 'Đã chấp nhận' },
-        { value: 7, text: 'Từ chối / Lỗi' }
+        { value: 6, text: 'Đã chấp nhận' }
       ],
       historyBusy: false,
       historyRows: [],
       historyForId: null,
       declarationPreview: { item: null, url: '', loading: false, error: '', generation: 0 },
+      latestDeclaration: null,
+    }
+  },
+  computed: {
+    isStatusTwoCompany() {
+      const status = this.$app?.info?.company?.status ?? localStorage.getItem('company-status')
+      return Number(status) === 2
+    },
+    isTaxResponsePending() {
+      return this.isStatusTwoCompany && ![3, 5].includes(Number(this.latestDeclaration?.status)) && this.latestDeclaration !== null
     }
   },
   created() {
     this.fetchList()
+    this.fetchLatestDeclaration()
   },
   beforeDestroy() {
     if (this.signaturePollCancel) this.signaturePollCancel()
@@ -338,15 +348,14 @@ export default {
 		3: 'Không tiếp nhận',
         4: 'Đã tiếp nhận',
 		5: 'Không chấp nhận',
-        6: 'Đã chấp nhận',
-        7: 'Từ chối / Lỗi'
+        6: 'Đã chấp nhận'
       }
       return m[Number(s)] || '—'
     },
     statusVariant(s) {
       const n = Number(s)
       if (n === 6) return 'success' // Đã chấp nhận
-      if (n === 5 || n === 7) return 'danger' // Không chấp nhận / Từ chối
+      if (n === 5) return 'danger'
       if (n === 4) return 'primary' // Đã tiếp nhận
       if (n === 3) return 'info' // Không tiếp nhận
       if (n === 2) return 'warning' // Đã gửi
@@ -354,7 +363,7 @@ export default {
       return 'secondary' // Khởi tạo hoặc khác
     },
     canSendToTaxAuthority(item) {
-      return [1, 3, 4, 5].includes(Number(item?.status))
+      return [1, 2].includes(Number(item?.status))
     },
     mapItem(raw) {
       // Chuyển key camelCase từ backend sang snake_case theo bảng
@@ -433,6 +442,15 @@ export default {
         this.isBusy = false
       }
     },
+    async fetchLatestDeclaration() {
+      try {
+        const { data } = await axios.get('/register-invoices/list', { params: { page: 1, size: 1 } })
+        const rows = Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : [])
+        this.latestDeclaration = rows.length ? this.mapItem(rows[0]) : null
+      } catch (e) {
+        this.latestDeclaration = null
+      }
+    },
     buildQuery() {
       const q = {
         page: this.list.current_page,
@@ -486,6 +504,10 @@ export default {
       this.fetchList()
     },
     openCreate() {
+      if (this.isTaxResponsePending) {
+        toastWarning('Tờ khai cuối đang chờ cơ quan thuế phản hồi.', 'REGISTER_INVOICE_CREATE_BLOCKED')
+        return
+      }
       this.$router.push({ name: 'CustomerRegisterInvoiceCreate' })
     },
     openEdit(item) {
@@ -763,6 +785,7 @@ export default {
     },
     reload() {
       this.fetchList()
+      this.fetchLatestDeclaration()
     },
     async showHistory(item) {
       try {

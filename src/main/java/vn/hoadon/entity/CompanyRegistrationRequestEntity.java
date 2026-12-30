@@ -32,7 +32,7 @@ public class CompanyRegistrationRequestEntity {
     @Column(name = "company_id")
     private Long companyId;
 
-    /** 0 = chờ xác thực email, 1 = đã hoàn tất, 2 = bị từ chối hoặc hủy */
+    /** 0 = chờ xác thực email, 1 = đã tạo tài khoản, 2 = bị từ chối, 3 = được chấp nhận */
     @Column(nullable = false)
     private Integer status = 0;
 

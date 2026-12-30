@@ -96,9 +96,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            var userCompany = user.getCompanyId() == null ? Optional.<vn.hoadon.entity.CompanyEntity>empty()
+                    : companyRepository.findById(user.getCompanyId());
+            if (userCompany.map(company -> Integer.valueOf(-1).equals(company.getStatus())).orElse(false)) {
+                forbidden(response, "COMPANY_DISABLED", "Công ty đã bị vô hiệu");
+                return;
+            }
+
             if (isBusinessApi(uri)) {
-                var company = user.getCompanyId() == null ? Optional.<vn.hoadon.entity.CompanyEntity>empty()
-                        : companyRepository.findById(user.getCompanyId());
+                var company = userCompany;
                 if (company.isEmpty() || company.get().getDeletedAt() != null
                         || Integer.valueOf(0).equals(company.get().getStatus())) {
                     forbidden(response, "COMPANY_INACTIVE", "Công ty không còn hoạt động");
@@ -228,8 +234,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isAllowedWhenCompanyPending(String uri) {
         return uri != null && (uri.startsWith("/v1/register-invoices")
-                || uri.startsWith("/v1/provinces")
-                || uri.startsWith("/v1/setting/profile"));
+                || uri.startsWith("/v1/provinces"));
     }
 
     private boolean isPendingCompany(UserEntity user) {

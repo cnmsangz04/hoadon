@@ -88,7 +88,9 @@ public class Auth {
         }
 
         if (user.getCompanyId() == null || companyRepository.findById(user.getCompanyId())
-                .map(company -> company.getDeletedAt() != null || Integer.valueOf(0).equals(company.getStatus()))
+                .map(company -> company.getDeletedAt() != null
+                        || Integer.valueOf(0).equals(company.getStatus())
+                        || Integer.valueOf(-1).equals(company.getStatus()))
                 .orElse(true)) {
             return ResponseEntity.status(403).body("Công ty không còn hoạt động");
         }
@@ -128,7 +130,9 @@ public class Auth {
         }
 
         if (user.getCompanyId() == null || companyRepository.findById(user.getCompanyId())
-                .map(company -> company.getDeletedAt() != null || Integer.valueOf(0).equals(company.getStatus()))
+                .map(company -> company.getDeletedAt() != null
+                        || Integer.valueOf(0).equals(company.getStatus())
+                        || Integer.valueOf(-1).equals(company.getStatus()))
                 .orElse(true)) {
             return ResponseEntity.status(403).body("Công ty không còn hoạt động");
         }
@@ -200,20 +204,20 @@ public class Auth {
         String email = req.getEmail().trim().toLowerCase();
         String taxcode = normalizeTaxcode(req.getTaxcode());
 
-        if (companyRepository.existsByTaxcode(taxcode)) {
+        if (companyRepository.existsByTaxcodeAndStatusIn(taxcode, java.util.List.of(0, 1))) {
             return ResponseEntity.status(400).body("Mã số thuế đã được sử dụng");
         }
-        CompanyRegistrationRequestEntity request = companyRegistrationRequestRepository
-                .findFirstByTaxcodeAndStatusOrderByIdDesc(taxcode, 0).orElse(null);
-        if (request == null) {
-            request = new CompanyRegistrationRequestEntity();
-            request.setStatus(0);
-            request.setChallengeId(UUID.randomUUID().toString().replace("-", ""));
-        } else if (request.getOtpExpiresAt() != null
-                && request.getOtpExpiresAt().isAfter(LocalDateTime.now())
-                && email.equalsIgnoreCase(request.getEmail())) {
-            return ResponseEntity.ok(registerResponse(request));
+        if (companyRegistrationRequestRepository
+                .findFirstByTaxcodeAndEmailAndStatusOrderByIdDesc(taxcode, email, 0).isPresent()) {
+            return ResponseEntity.badRequest().body("Thông tin đã đăng ký trước đó");
         }
+        if (companyRegistrationRequestRepository
+                .findFirstByTaxcodeAndEmailAndStatusOrderByIdDesc(taxcode, email, 2).isPresent()) {
+            return ResponseEntity.badRequest().body("Thông tin đăng ký không hợp lệ.");
+        }
+        CompanyRegistrationRequestEntity request = new CompanyRegistrationRequestEntity();
+        request.setStatus(0);
+        request.setChallengeId(UUID.randomUUID().toString().replace("-", ""));
 
         request.setCompanyName(req.getCompanyName().trim());
         request.setTaxcode(taxcode);

@@ -30,7 +30,7 @@ public class RegisterInvoiceEntity {
     @Column(name = "code", length = 100)
     private String code;
 
-    @Column(name = "declaration_type", nullable = false)
+    @Column(name = "declaration_type", nullable = false, columnDefinition = "TINYINT")
     private Integer declarationType = 1; // 1: ĐK mới, 2: Thay đổi
 
     @Column(name = "form_pattern", length = 20, nullable = false)

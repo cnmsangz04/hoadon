@@ -3,7 +3,7 @@
     <div class="page-content">
       <b-container fluid>
         <div class="page-header mb-2">
-          <h1 class="page-title">Hồ sơ</h1>
+          <h1 class="page-title">{{ $t('profileImport.title') }}</h1>
           <div class="profile-import-actions">
             <input
               ref="profileImport"
@@ -14,15 +14,15 @@
             />
             <b-button size="sm" variant="outline-primary" :disabled="profileTemplateDownloading" @click="downloadProfileTemplate">
               <b-spinner v-if="profileTemplateDownloading" small class="mr-1"></b-spinner>
-              <i class="fas fa-download mr-1"></i> Tải Excel mẫu
+              <i class="fas fa-download mr-1"></i> {{ $t('profileImport.downloadTemplate') }}
             </b-button>
             <b-button size="sm" variant="outline-secondary" @click="chooseProfileImport">
-              <i class="fas fa-folder-open mr-1"></i> Chọn Excel
+              <i class="fas fa-folder-open mr-1"></i> {{ $t('profileImport.chooseExcel') }}
             </b-button>
             <b-button size="sm" variant="primary" :disabled="!profileImportFile || profileImporting" @click="importProfileExcel">
               <b-spinner v-if="profileImporting" small class="mr-1"></b-spinner>
               <i v-else class="fas fa-file-upload mr-1"></i>
-              {{ profileImporting ? "Đang import..." : "Import Excel" }}
+              {{ profileImporting ? $t('profileImport.importingExcel') : $t('profileImport.importExcel') }}
             </b-button>
           </div>
         </div>
@@ -1202,8 +1202,8 @@ export default {
         document.body.removeChild(link);
         window.URL.revokeObjectURL(url);
       } catch (error) {
-        const message = error?.response?.data?.message || "Không thể tải file Excel mẫu";
-        this.$toastr.error(message, "Lỗi");
+        const message = error?.response?.data?.message || this.$t('profileImport.downloadFailed');
+        this.$toastr.error(message, this.$t('profileImport.errorTitle'));
       } finally {
         this.profileTemplateDownloading = false;
       }
@@ -1218,7 +1218,7 @@ export default {
         const response = await axios.post("/setting/profile/import", formData, {
           meta: { suppressGlobalErrorToast: true }
         });
-        this.$toastr.success(response?.data?.message || "Đã import thông tin hồ sơ", "Thành công");
+        this.$toastr.success(response?.data?.message || this.$t('profileImport.imported'), this.$t('profileImport.importSuccessTitle'));
         this.profileImportFile = null;
         if (this.$refs.profileImport) this.$refs.profileImport.value = "";
         this.importData();
@@ -1227,8 +1227,8 @@ export default {
         const fieldErrors = body?.errors ? Object.values(body.errors).flat() : [];
         const message = fieldErrors.length
           ? fieldErrors.join("; ")
-          : (typeof body === "string" ? body : body?.message) || "Không thể import thông tin hồ sơ";
-        this.$toastr.error(message, "Import thất bại");
+          : (typeof body === "string" ? body : body?.message) || this.$t('profileImport.importFailed');
+        this.$toastr.error(message, this.$t('profileImport.importFailedTitle'));
       } finally {
         this.profileImporting = false;
       }

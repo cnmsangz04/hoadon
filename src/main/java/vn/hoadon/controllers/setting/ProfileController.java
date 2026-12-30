@@ -57,6 +57,7 @@ public class ProfileController extends BaseController {
     private static final MediaType XLSX_MEDIA_TYPE = MediaType.parseMediaType(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     );
+    private static final long PROFILE_TEMPLATE_OWNER_ID = 1L;
 
     private record ProfileImportField(String key, String label) {}
 
@@ -232,7 +233,7 @@ public class ProfileController extends BaseController {
         }
 
         try {
-            Path template = UploadPath.resolveCompanyTypeDir(companyOpt.get().getId(), "importhoso")
+            Path template = UploadPath.resolveCompanyTypeDir(PROFILE_TEMPLATE_OWNER_ID, "importhoso")
                     .resolve("mau-import-ho-so.xlsx")
                     .normalize();
             if (!Files.exists(template) || !Files.isRegularFile(template)) {
@@ -818,10 +819,6 @@ public class ProfileController extends BaseController {
         }
 
         vn.hoadon.entity.CompanyEntity company = companyOpt.get();
-        if (Integer.valueOf(2).equals(company.getStatus())
-                && company.getEmail() != null && !company.getEmail().equalsIgnoreCase(contactMail)) {
-            return ResponseEntity.badRequest().body("Email đăng ký đã xác thực, không thể thay đổi khi doanh nghiệp đang chờ xác nhận");
-        }
         company.setContactName(contactName);
         company.setContactMail(contactMail);
         company.setContactPhone(contactPhone);
