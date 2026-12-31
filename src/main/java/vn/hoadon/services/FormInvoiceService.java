@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import vn.hoadon.entity.FormInvoiceEntity;
+import java.time.LocalDate;
 
 import java.util.Optional;
 
@@ -20,6 +21,7 @@ public interface FormInvoiceService {
     Page<FormInvoiceEntity> pageByUser(Long userId, Pageable pageable);
     Optional<FormInvoiceEntity> findById(Long id);
     FormInvoiceEntity create(FormInvoiceEntity e, JsonNode initialLayout);
+    FormInvoiceEntity ensureCurrentYearForm(Long companyId, Integer category, Integer stockIssueType, LocalDate issueDate);
     Optional<FormInvoiceEntity> update(Long id, FormInvoiceEntity patch);
     void delete(Long id);
 }

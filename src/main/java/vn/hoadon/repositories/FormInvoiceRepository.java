@@ -35,6 +35,8 @@ public interface FormInvoiceRepository extends JpaRepository<FormInvoiceEntity, 
     FormInvoiceEntity findTopByCompanyIdAndSystemAndStatusAndCategoryOrderByUpdatedAtDesc(Long companyId, Integer system, Integer status, Integer category);
     java.util.List<FormInvoiceEntity> findByCompanyIdAndSystemAndCategoryAndStatus(Long companyId, Integer system, Integer category, Integer status);
     java.util.List<FormInvoiceEntity> findByCompanyIdAndSystemAndCategoryAndStockIssueTypeAndStatus(Long companyId, Integer system, Integer category, Integer stockIssueType, Integer status);
+    java.util.List<FormInvoiceEntity> findByCompanyIdAndSystemAndCategory(Long companyId, Integer system, Integer category);
+    java.util.List<FormInvoiceEntity> findByCompanyIdAndSystemAndCategoryAndStockIssueType(Long companyId, Integer system, Integer category, Integer stockIssueType);
     Page<FormInvoiceEntity> findByCompanyId(Long companyId, Pageable pageable);
     Page<FormInvoiceEntity> findByCompanyIdAndSystem(Long companyId, Integer system, Pageable pageable);
     

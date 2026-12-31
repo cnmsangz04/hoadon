@@ -36,6 +36,7 @@ import vn.hoadon.entity.InvoiceNumberEntity;
 import vn.hoadon.entity.SignatureVatEntity;
 import org.springframework.transaction.annotation.Transactional;
 import vn.hoadon.services.InvoiceService;
+import vn.hoadon.services.FormInvoiceService;
 import vn.hoadon.services.HistoryService;
 import vn.hoadon.services.SignatureAuthoritiesTaxService;
 import vn.hoadon.dto.history.HistoryDto;
@@ -48,6 +49,7 @@ import org.springframework.http.ContentDisposition;
 import java.io.ByteArrayOutputStream;
 import java.util.Optional;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.hoadon.repositories.HistoryRepository;
@@ -88,6 +90,7 @@ public class InvoiceController extends BaseController {
     @Autowired private InvoiceDocumentBridge documentBridge;
     @Autowired private InvoiceDocumentService invoiceDocuments;
     @Autowired private InvoiceTemplateBindingService templateBindings;
+    @Autowired private FormInvoiceService formInvoiceService;
 
     @GetMapping
     public ResponseEntity<?> list(
@@ -128,7 +131,10 @@ public class InvoiceController extends BaseController {
     public ResponseEntity<?> prepare(
             @AuthenticationPrincipal UserEntity user,
             @RequestParam(name = "category", defaultValue = "1") Integer category,
-            @RequestParam(name = "stockIssueType", required = false) Integer stockIssueType) {
+            @RequestParam(name = "stockIssueType", required = false) Integer stockIssueType,
+            @RequestParam(name = "dateExport", required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+            java.time.LocalDate dateExport) {
         permission("invoice-save");
 
         if (user == null || user.getCompanyId() == null) {
@@ -141,11 +147,16 @@ public class InvoiceController extends BaseController {
         if (category == 6 && !validStockIssueType(stockIssueType)) {
             return ResponseEntity.badRequest().body(new ErrorDTO("Thiếu loại phiếu xuất kho"));
         }
-        FormInvoiceEntity activeVatForm = category == 1
-                ? templateBindings.activeVatForm(companyId)
-                : category == 2
-                ? templateBindings.activeSalesForm(companyId)
-                : templateBindings.activeStockIssueForm(companyId, stockIssueType);
+        FormInvoiceEntity activeVatForm = dateExport == null
+                ? null
+                : formInvoiceService.ensureCurrentYearForm(companyId, category, stockIssueType, dateExport);
+        if (activeVatForm == null) {
+            activeVatForm = category == 1
+                    ? templateBindings.activeVatForm(companyId)
+                    : category == 2
+                    ? templateBindings.activeSalesForm(companyId)
+                    : templateBindings.activeStockIssueForm(companyId, stockIssueType);
+        }
         if (activeVatForm == null) {
             return ResponseEntity.badRequest().body(new ErrorDTO(
                     category == 2 ? "Chưa có mẫu hóa đơn bán hàng được kích hoạt" : category == 6 ? "Chưa có mẫu phiếu xuất kho được kích hoạt" : "Chưa có mẫu hóa đơn GTGT được kích hoạt"));
@@ -813,7 +824,19 @@ public class InvoiceController extends BaseController {
             BuyInvoiceEntity buyInvoice = validateInvoicePackage(companyId, needNumber);
             java.util.Map<Long, FormInvoiceEntity> forms = new java.util.HashMap<>();
             for (InvoiceEntity inv : invoices) {
-                forms.put(inv.getId(), requireInvoiceForm(inv, companyId));
+                FormInvoiceEntity form = requireInvoiceForm(inv, companyId);
+                if (inv.getNo() == null || inv.getNo() < 1) {
+                    FormInvoiceEntity current = formInvoiceService.ensureCurrentYearForm(
+                            companyId, form.getCategory(), form.getStockIssueType(), inv.getDateExport());
+                    if (current != null && !Objects.equals(current.getId(), form.getId())) {
+                        inv.setFormId(current.getId().intValue());
+                        inv.setStockIssueType(current.getStockIssueType());
+                        inv.setIssueProfileSnapshotJson(null);
+                        templateBindings.pin(inv);
+                        form = current;
+                    }
+                }
+                forms.put(inv.getId(), form);
             }
             for (InvoiceEntity inv : invoices) {
                 FormInvoiceEntity form = forms.get(inv.getId());

@@ -20,19 +20,25 @@ import vn.hoadon.invoice.template.service.TemplateDocumentType;
 
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class FormInvoiceServiceImpl implements FormInvoiceService {
+    private static final Pattern YEAR_SERIAL = Pattern.compile("^([CK])(\\d{2})([TNB][A-Z]{2})$");
+
     private final FormInvoiceRepository repo;
     private final InvoiceNumberRepository invoiceNumberRepository;
     @Autowired private CompanyRepository companies;
     @Autowired private InvoiceRepository invoices;
     @Autowired private RegisterInvoiceRepository declarations;
     @Autowired private vn.hoadon.invoice.template.service.InvoiceFormTemplateService formTemplates;
+    @Autowired private vn.hoadon.invoice.template.service.InvoiceTemplateService invoiceTemplates;
     @Autowired private vn.hoadon.invoice.template.service.InvoiceTemplateStorageCleanupService templateStorageCleanup;
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
 
@@ -140,6 +146,38 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
     @Transactional
     public FormInvoiceEntity create(FormInvoiceEntity form) {
         return create(form, null);
+    }
+
+    @Override
+    @Transactional
+    public FormInvoiceEntity ensureCurrentYearForm(Long companyId, Integer category, Integer stockIssueType, LocalDate issueDate) {
+        if (companyId == null || category == null || issueDate == null) return null;
+        if (!java.util.Set.of(1, 2, 6).contains(category)) return null;
+        if (category == 6 && !java.util.Set.of(1, 2).contains(stockIssueType)) return null;
+
+        companies.lockById(companyId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy công ty"));
+        FormInvoiceEntity active = category == 6
+                ? repo.findByCompanyIdAndSystemAndCategoryAndStockIssueTypeAndStatus(companyId, 0, category, stockIssueType, 1).stream().findFirst().orElse(null)
+                : repo.findByCompanyIdAndSystemAndCategoryAndStatus(companyId, 0, category, 1).stream().findFirst().orElse(null);
+        if (active == null) return null;
+
+        String targetYear = String.format("%02d", Math.floorMod(issueDate.getYear(), 100));
+        String targetSerial = replaceSerialYear(active.getSerial(), targetYear);
+        if (targetSerial == null || targetSerial.equals(active.getSerial())) return active;
+
+        FormInvoiceEntity target = category == 6
+                ? repo.findByCompanyIdAndSystemAndCategoryAndStockIssueType(companyId, 0, category, stockIssueType).stream()
+                .filter(form -> sameConfiguration(active, form, targetSerial)).findFirst().orElse(null)
+                : repo.findByCompanyIdAndSystemAndCategory(companyId, 0, category).stream()
+                .filter(form -> sameConfiguration(active, form, targetSerial)).findFirst().orElse(null);
+
+        if (target == null) {
+            target = copyForYear(active, targetSerial, targetYear);
+        }
+
+        FormInvoiceEntity activation = new FormInvoiceEntity();
+        activation.setStatus(1);
+        return update(target.getId(), activation).orElseThrow(() -> new IllegalStateException("Không thể kích hoạt mẫu hóa đơn mới"));
     }
 
     @Override
@@ -331,6 +369,56 @@ public class FormInvoiceServiceImpl implements FormInvoiceService {
     }
 
     private static boolean changed(Object patch, Object current) { return patch != null && !patch.equals(current); }
+
+    private FormInvoiceEntity copyForYear(FormInvoiceEntity source, String targetSerial, String targetYear) {
+        if (source.getTemplateVersionId() == null) {
+            throw new IllegalArgumentException("Mẫu hóa đơn chưa có phiên bản thiết kế hợp lệ");
+        }
+        var access = new vn.hoadon.invoice.template.service.TemplateAccess(source.getCompanyId(), source.getUserId(), false);
+        var details = invoiceTemplates.clonePublished(
+                source.getName(),
+                source.getCategory(),
+                source.getDocumentType(),
+                formTemplates.latestPublished(source.getId()).getId(),
+                false,
+                "year-" + targetYear + "-form-" + source.getId(),
+                access);
+
+        FormInvoiceEntity copy = new FormInvoiceEntity();
+        copy.setCompanyId(source.getCompanyId());
+        copy.setUserId(source.getUserId());
+        copy.setName(source.getName());
+        copy.setFormCode(source.getFormCode());
+        copy.setSerial(targetSerial);
+        copy.setSystem(0);
+        copy.setDocumentType(source.getDocumentType());
+        copy.setType(source.getType());
+        copy.setCategory(source.getCategory());
+        copy.setStockIssueType(source.getStockIssueType());
+        copy.setHaveCode(source.getHaveCode());
+        copy.setStatus(0);
+        copy.setTemplateId(details.template().getId());
+        copy.setTemplateVersionId(details.versions().getFirst().getId());
+        return create(copy, null);
+    }
+
+    private static boolean sameConfiguration(FormInvoiceEntity source, FormInvoiceEntity candidate, String targetSerial) {
+        return Objects.equals(candidate.getCompanyId(), source.getCompanyId())
+                && Objects.equals(candidate.getSystem(), 0)
+                && Objects.equals(candidate.getDocumentType(), source.getDocumentType())
+                && Objects.equals(candidate.getFormCode(), source.getFormCode())
+                && Objects.equals(candidate.getSerial(), targetSerial)
+                && Objects.equals(candidate.getCategory(), source.getCategory())
+                && Objects.equals(candidate.getType(), source.getType())
+                && Objects.equals(candidate.getStockIssueType(), source.getStockIssueType())
+                && Objects.equals(candidate.getHaveCode(), source.getHaveCode());
+    }
+
+    private static String replaceSerialYear(String serial, String targetYear) {
+        if (serial == null) return null;
+        Matcher matcher = YEAR_SERIAL.matcher(serial.trim());
+        return matcher.matches() ? matcher.group(1) + targetYear + matcher.group(3) : null;
+    }
 
     @Override
     @Transactional

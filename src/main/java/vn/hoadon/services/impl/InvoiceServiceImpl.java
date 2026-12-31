@@ -16,6 +16,7 @@ import vn.hoadon.repositories.InvoiceNumberRepository;
 import vn.hoadon.repositories.InvoiceRepository;
 import vn.hoadon.repositories.UserRepository;
 import vn.hoadon.services.InvoiceService;
+import vn.hoadon.services.FormInvoiceService;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -39,6 +40,9 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Autowired
     private InvoiceTemplateBindingService templateBindings;
+
+    @Autowired
+    private FormInvoiceService formInvoiceService;
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -144,6 +148,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     @Transactional
     public InvoiceEntity create(InvoicePayload payload, Long companyId, Long userId) {
+        ensureCurrentYearForm(payload, companyId, null);
         validateFormForCompany(payload != null ? payload.formId : null, companyId, payload != null ? payload.stockIssueType : null);
         InvoiceEntity original = validateRelatedInvoiceForCreate(payload, companyId);
         InvoiceEntity e = new InvoiceEntity();
@@ -169,6 +174,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
         if (e.getStatus() != null && e.getStatus() != 0) throw new IllegalArgumentException("Chỉ được chỉnh sửa hóa đơn nháp");
         Integer previousFormId = e.getFormId();
+        ensureCurrentYearForm(payload, companyId, e.getFormId() != null ? e.getFormId().longValue() : null);
         validateFormForCompany(payload != null ? payload.formId : null, companyId, payload != null ? payload.stockIssueType : null);
         validateRelatedInvoiceForCreate(payload, companyId);
         applyPayload(e, payload, companyId, userId, false);
@@ -238,9 +244,18 @@ public class InvoiceServiceImpl implements InvoiceService {
         InvoicePayload numberingPayload = new InvoicePayload();
         numberingPayload.formId = src.getFormId() != null ? src.getFormId().longValue() : null;
         numberingPayload.stockIssueType = src.getStockIssueType();
+        numberingPayload.dateExport = e.getDateExport();
         Long targetCompanyId = companyId != null
                 ? companyId
                 : src.getCompanyId() != null ? src.getCompanyId().longValue() : null;
+        FormInvoiceEntity currentForm = ensureCurrentYearForm(numberingPayload, targetCompanyId, numberingPayload.formId);
+        if (currentForm != null) {
+            e.setFormId(currentForm.getId().intValue());
+            e.setStockIssueType(currentForm.getStockIssueType());
+            sourceForm = currentForm;
+            numberingPayload.formId = currentForm.getId();
+            numberingPayload.stockIssueType = currentForm.getStockIssueType();
+        }
         validateFormForCompany(numberingPayload.formId, targetCompanyId, numberingPayload.stockIssueType);
         assignInvoiceNumberId(e, targetCompanyId, numberingPayload);
         e.setCreatedAt(LocalDateTime.now());
@@ -280,6 +295,21 @@ public class InvoiceServiceImpl implements InvoiceService {
         if (saved.getId() != null) {
             e.setInvoiceNumberId(saved.getId().intValue());
         }
+    }
+
+    private FormInvoiceEntity ensureCurrentYearForm(InvoicePayload payload, Long companyId, Long fallbackFormId) {
+        if (payload == null || companyId == null || payload.dateExport == null) return null;
+        Long formId = payload.formId != null ? payload.formId : fallbackFormId;
+        if (formId == null) return null;
+        FormInvoiceEntity form = formInvoiceRepository.findById(formId).orElse(null);
+        if (form == null || form.getCategory() == null) return null;
+        FormInvoiceEntity current = formInvoiceService.ensureCurrentYearForm(
+                companyId, form.getCategory(), form.getStockIssueType(), payload.dateExport);
+        if (current != null) {
+            payload.formId = current.getId();
+            payload.stockIssueType = current.getStockIssueType();
+        }
+        return current;
     }
 
     private void validateFormForCompany(Long formId, Long companyId, Integer stockIssueType) {
